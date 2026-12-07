@@ -34,7 +34,7 @@ Cesty níže: `M/` = `accbot-android/app/src/main/java/com/accbot/dca/`, `T/` = 
 
 ---
 
-### Úkol 1: Datový model a migrace DB 22 -> 23
+### Task 1: Datový model a migrace DB 22 -> 23
 
 **Soubory:**
 - Modify: `M/data/local/Entities.kt` (`DcaPlanEntity`, `TransactionEntity`), `M/data/local/DcaDatabase.kt` (verze, `MIGRATION_22_23`, registrace v `buildDatabase()`), konvertory enumů (tam, kde je `TransactionSide`), `M/data/local/EntityMappers.kt`, `M/domain/model/Models.kt` (`DcaPlan`, `Transaction`), `M/domain/model/BackupModels.kt` (`BackupPlan`, `BackupTransaction`), `M/data/local/BackupDataCollector.kt`, `M/data/local/BackupDataRestorer.kt`
@@ -59,7 +59,7 @@ Cesty níže: `M/` = `accbot-android/app/src/main/java/com/accbot/dca/`, `T/` = 
 
 ---
 
-### Úkol 2: Pojistka jen pro automatiku a potvrzený ruční nákup ve workeru
+### Task 2: Pojistka jen pro automatiku a potvrzený ruční nákup ve workeru
 
 **Soubory:**
 - Modify: `M/domain/usecase/BuySafetyPolicy.kt`, `M/data/local/Daos.kt` (`TransactionDao`), `M/worker/DcaWorker.kt`
@@ -95,7 +95,7 @@ Chování workeru (nahrazuje blok pojistky, `DcaWorker.kt` ~236-255):
 
 ---
 
-### Úkol 3: Potvrzovací dialog ručního nákupu (detail plánu a přehled)
+### Task 3: Potvrzovací dialog ručního nákupu (detail plánu a přehled)
 
 **Soubory:**
 - Create: `M/domain/usecase/CheckManualBuyAllowanceUseCase.kt`
@@ -116,7 +116,7 @@ Chování workeru (nahrazuje blok pojistky, `DcaWorker.kt` ~236-255):
 
 ---
 
-### Úkol 4: Plán `SELL_ONLY` nikdy nenakupuje
+### Task 4: Plán `SELL_ONLY` nikdy nenakupuje
 
 **Soubory:**
 - Modify: `M/data/local/Daos.kt` (`getEnabledPlans`, `getEarliestNextExecution`), `M/worker/DcaWorker.kt` (výběr plánů ~101-105), `M/presentation/screens/DashboardViewModel.kt` (missed purchases ~418-426, run-now seznam), `M/presentation/screens/plans/PlanDetailsViewModel.kt` (`buyNow`/`requestBuyNow`)
@@ -134,7 +134,7 @@ Chování workeru (nahrazuje blok pojistky, `DcaWorker.kt` ~236-255):
 
 ---
 
-### Úkol 5: Ruční záznam - doména, historie a CSV
+### Task 5: Ruční záznam - doména, historie a CSV
 
 **Soubory:**
 - Create: `M/domain/usecase/ManualEntryUseCases.kt`, `M/domain/usecase/ManualEntryMath.kt`
@@ -161,7 +161,7 @@ Chování workeru (nahrazuje blok pojistky, `DcaWorker.kt` ~236-255):
 
 ---
 
-### Úkol 6: Ruční záznamy v detailu plánu a plán „Jen prodej“ v detailu a na přehledu
+### Task 6: Ruční záznamy v detailu plánu a plán „Jen prodej“ v detailu a na přehledu
 
 **Soubory:**
 - Create: `M/presentation/components/ManualEntryFields.kt`, `M/presentation/screens/plans/ManualEntryDialog.kt`
@@ -182,7 +182,7 @@ Chování workeru (nahrazuje blok pojistky, `DcaWorker.kt` ~236-255):
 
 ---
 
-### Úkol 7: Založení plánu „Jen prodej“
+### Task 7: Založení plánu „Jen prodej“
 
 **Soubory:**
 - Modify: `M/presentation/plan/PlanFormDelegate.kt` (`PlanFormState.planType`, `manualEntry: ManualEntryFormState`), `M/presentation/plan/PlanFormContent.kt`, `M/presentation/screens/AddPlanScreen.kt`, `M/presentation/screens/AddPlanViewModel.kt` (`createPlan`), `M/domain/usecase/CreateDcaPlanUseCase.kt`, `R/values*/strings.xml`
@@ -203,7 +203,7 @@ Chování workeru (nahrazuje blok pojistky, `DcaWorker.kt` ~236-255):
 
 ---
 
-### Úkol 8: Srozumitelné zapnutí prodeje
+### Task 8: Srozumitelné zapnutí prodeje
 
 **Soubory:**
 - Create: `M/domain/usecase/SellAvailability.kt`
@@ -224,7 +224,7 @@ Chování workeru (nahrazuje blok pojistky, `DcaWorker.kt` ~236-255):
 
 ---
 
-### Úkol 9: Export a obnova ručních záznamů
+### Task 9: Export a obnova ručních záznamů
 
 **Soubory:**
 - Modify: `M/domain/model/BackupModels.kt` (`BackupExportOptions.includeManualEntries: Boolean = true`, `BackupDataCounts`), `M/data/local/BackupDataCollector.kt` (`collect`, `getDataCounts`), `M/data/local/BackupDataRestorer.kt` (deduplikace), `M/data/local/Daos.kt` (`findManualEntry`), `M/presentation/screens/backup/BackupExportViewModel.kt`, `M/presentation/screens/backup/BackupExportScreen.kt` (`SelectDataStep`), `R/values*/strings.xml`
@@ -246,7 +246,7 @@ Chování workeru (nahrazuje blok pojistky, `DcaWorker.kt` ~236-255):
 
 ---
 
-### Úkol 10: Výchozí datum importu přes API po ručním záznamu
+### Task 10: Výchozí datum importu přes API po ručním záznamu
 
 **Soubory:**
 - Modify: `M/domain/usecase/ImportTradeHistoryUseCase.kt`, `M/presentation/screens/plans/PlanDetailsViewModel.kt` (`showImportDialog` ~418)
@@ -264,7 +264,7 @@ Chování workeru (nahrazuje blok pojistky, `DcaWorker.kt` ~236-255):
 
 ---
 
-### Úkol 11: Závěrečné ověření
+### Task 11: Závěrečné ověření
 
 - [ ] **Krok 1:** Celá sada testů jednou (`./gradlew testDebugUnitTest`), očekávané 0 selhání.
 - [ ] **Krok 2:** `lintDebug` - žádné nové chyby oproti `main` (14 existujících chyb je známých).
