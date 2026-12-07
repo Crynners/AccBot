@@ -456,7 +456,8 @@ interface TransactionDao {
     @Query("DELETE FROM transactions WHERE id = :id AND status NOT IN ('PENDING', 'PARTIAL')")
     suspend fun deleteClosedTransaction(id: Long)
 
-    @Query("DELETE FROM transactions WHERE planId = :planId AND status NOT IN ('PENDING', 'PARTIAL')")
+    // Manual entries are kept: they have no exchange order and a re-import cannot restore them.
+    @Query("DELETE FROM transactions WHERE planId = :planId AND isManualEntry = 0 AND status NOT IN ('PENDING', 'PARTIAL')")
     suspend fun deleteClosedTransactionsByPlanId(planId: Long): Int
 
     @Query("DELETE FROM transactions WHERE status NOT IN ('PENDING', 'PARTIAL')")

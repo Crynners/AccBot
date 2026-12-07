@@ -93,6 +93,24 @@ class TransactionDaoBuyCountTest {
         assertEquals(0, db.transactionDao().countCompletedBuysSince(PLAN, since))
     }
 
+    @Test
+    fun `deleting closed transactions of a plan keeps manual entries`() = runTest {
+        val manualId = buy("999", isManualEntry = true)
+        val closedId = buy("100")
+        val pendingId = buy("50", status = TransactionStatus.PENDING)
+        val otherPlanId = buy("1", planId = OTHER_PLAN)
+
+        val deleted = db.transactionDao().deleteClosedTransactionsByPlanId(PLAN)
+
+        assertEquals(1, deleted)
+        val remaining = mutableSetOf<Long>()
+        db.query("SELECT id FROM transactions", null).use { c ->
+            while (c.moveToNext()) remaining.add(c.getLong(0))
+        }
+        assertEquals(setOf(manualId, pendingId, otherPlanId), remaining)
+        assertEquals(false, closedId in remaining)
+    }
+
     private companion object {
         const val PLAN = 7L
         const val OTHER_PLAN = 8L

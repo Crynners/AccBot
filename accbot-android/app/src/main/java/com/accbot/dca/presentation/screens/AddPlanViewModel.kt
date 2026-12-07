@@ -1,7 +1,9 @@
 package com.accbot.dca.presentation.screens
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.accbot.dca.R
 import com.accbot.dca.data.local.CredentialsStore
 import com.accbot.dca.data.local.DcaPlanDao
 import com.accbot.dca.data.local.UserPreferences
@@ -11,6 +13,8 @@ import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.Exchange
 import com.accbot.dca.domain.model.PlanType
 import com.accbot.dca.domain.usecase.AddManualEntryUseCase
+import com.accbot.dca.domain.usecase.ManualEntryError
+import com.accbot.dca.domain.usecase.ManualEntryException
 import com.accbot.dca.domain.model.supportsApiImport
 import com.accbot.dca.domain.usecase.CalculateMonthlyCostUseCase
 import com.accbot.dca.domain.usecase.CreateDcaPlanUseCase
@@ -24,6 +28,7 @@ import com.accbot.dca.presentation.plan.PlanFormDelegate
 import com.accbot.dca.presentation.plan.PlanFormState
 import androidx.compose.runtime.Immutable
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -67,6 +72,7 @@ data class AddPlanUiState(
 
 @HiltViewModel
 class AddPlanViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val credentialsStore: CredentialsStore,
     private val validateAndSaveCredentialsUseCase: ValidateAndSaveCredentialsUseCase,
     private val createDcaPlanUseCase: CreateDcaPlanUseCase,
@@ -165,7 +171,7 @@ class AddPlanViewModel @Inject constructor(
                     val values = form.manualEntry.computed()
                     val acquiredAtMillis = form.manualEntry.acquiredAtMillis
                     if (values == null || acquiredAtMillis == null) {
-                        _localState.update { it.copy(isLoading = false, errorMessage = "Opening position is incomplete") }
+                        _localState.update { it.copy(isLoading = false, errorMessage = context.getString(R.string.manual_entry_error_not_two_values)) }
                         return@launch
                     }
                     val planId = createDcaPlanUseCase.execute(
@@ -187,7 +193,7 @@ class AddPlanViewModel @Inject constructor(
                         // Never leave a SELL_ONLY plan without its opening position.
                         dcaPlanDao.deletePlanById(planId)
                         _localState.update {
-                            it.copy(isLoading = false, errorMessage = entry.exceptionOrNull()?.message ?: "Failed to save opening position")
+                            it.copy(isLoading = false, errorMessage = manualEntryErrorMessage(entry.exceptionOrNull()))
                         }
                         return@launch
                     }
@@ -236,6 +242,17 @@ class AddPlanViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    private fun manualEntryErrorMessage(error: Throwable?): String {
+        val res = when ((error as? ManualEntryException)?.error) {
+            ManualEntryError.NotTwoValues -> R.string.manual_entry_error_not_two_values
+            ManualEntryError.NotPositive -> R.string.manual_entry_error_not_positive
+            ManualEntryError.FutureDate -> R.string.manual_entry_error_future_date
+            ManualEntryError.PlanNotFound -> R.string.manual_entry_error_plan_not_found
+            null -> R.string.manual_entry_error_generic
+        }
+        return context.getString(res)
     }
 
     fun dismissImportDialog() {

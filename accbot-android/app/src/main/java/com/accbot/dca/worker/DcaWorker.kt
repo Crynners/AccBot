@@ -251,10 +251,12 @@ class DcaWorker @AssistedInject constructor(
                     //    only skip the buy when tripped; the plan stays enabled.
                     val isAutomatic = !forceRun || isCatchUp
                     val since24h = now.minus(Duration.ofHours(24))
-                    val tokenAccepted = if (isAutomatic || confirmToken == null) null else {
-                        // A request older than the token memory could outlive its own record.
-                        requestedAt.isAfter(now.minus(ManualBuyTokenStore.TOKEN_TTL)) &&
-                            manualBuyTokenStore.consume(confirmToken, now)
+                    // A request older than the token memory could outlive its own record, so it is
+                    // treated as "no token": the normal breaker decides (skip + notice when over
+                    // the limit, a normal single buy otherwise) instead of dropping it silently.
+                    val tokenFresh = requestedAt.isAfter(now.minus(ManualBuyTokenStore.TOKEN_TTL))
+                    val tokenAccepted = if (isAutomatic || confirmToken == null || !tokenFresh) null else {
+                        manualBuyTokenStore.consume(confirmToken, now)
                     }
                     val scheduledBuys24h = if (isAutomatic) {
                         database.transactionDao().countCompletedScheduledBuysSinceSync(plan.id, since24h)
@@ -328,7 +330,10 @@ class DcaWorker @AssistedInject constructor(
                         val current = database.dcaPlanDao().getPlanById(plan.id)
                         if (current != plan || userPreferences.isSandboxMode() != isSandbox ||
                             database.transactionDao().hasUnidentifiedBuy(plan.id)
-                        ) return@withTransaction null
+                        ) {
+                            Log.w(TAG, "Plan ${plan.id}: plan, mode or pending buys changed during execution - buy aborted")
+                            return@withTransaction null
+                        }
 
                         if (forceRun) {
                             database.dcaPlanDao().updateExecutionTime(plan.id, now, nextExec)

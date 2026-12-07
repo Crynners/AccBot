@@ -240,7 +240,10 @@ class EditPlanViewModel @Inject constructor(
                     plan.nextExecutionAt
                 }
 
-                val allowSells = resolveAllowSellsOnSave(sellOnly || form.allowSells) { userPreferences.setTradingEnabled(true) }
+                val allowSells = resolveAllowSellsOnSave(sellOnly || form.allowSells) {
+                    // Only a false -> true change in this edit may switch the global kill switch back on.
+                    if (!plan.allowSells) userPreferences.setTradingEnabled(true)
+                }
                 val targetProfit = if (allowSells) {
                     form.targetProfitAmount.trim().takeIf { it.isNotEmpty() }?.toBigDecimalOrNull()
                 } else null

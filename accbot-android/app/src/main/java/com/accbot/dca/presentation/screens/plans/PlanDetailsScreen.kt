@@ -317,23 +317,27 @@ fun PlanDetailsScreen(
                     )
                 },
                 text = {
-                    Text(
-                        if (overLimit) {
-                            stringResource(
-                                R.string.buy_now_over_limit_message,
-                                check.buysLast24h,
-                                check.spentLast24h.toPlainString(),
-                                check.fiat
-                            )
-                        } else {
-                            stringResource(
-                                R.string.plan_details_buy_now_message,
-                                "${plan.amount.toPlainString()} ${plan.fiat}",
-                                plan.crypto,
-                                plan.exchange.displayName
-                            )
-                        }
+                    val plainMessage = stringResource(
+                        R.string.plan_details_buy_now_message,
+                        "${plan.amount.toPlainString()} ${plan.fiat}",
+                        plan.crypto,
+                        plan.exchange.displayName
                     )
+                    if (overLimit) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                stringResource(
+                                    R.string.buy_now_over_limit_message,
+                                    check.buysLast24h,
+                                    check.spentLast24h.toPlainString(),
+                                    check.fiat
+                                )
+                            )
+                            Text(plainMessage)
+                        }
+                    } else {
+                        Text(plainMessage)
+                    }
                 },
                 confirmButton = {
                     TextButton(onClick = { viewModel.confirmBuyNow() }) {
@@ -519,12 +523,20 @@ fun PlanDetailsScreen(
                                 Spacer(modifier = Modifier.height(16.dp))
 
                                 // Status (pause / resume lives in the bottom action bar)
-                                val successCol = successColor()
-                                Text(
-                                    text = if (plan.isEnabled) stringResource(R.string.plan_details_active) else stringResource(R.string.plan_details_paused),
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (plan.isEnabled) successCol else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                if (plan.planType == PlanType.SELL_ONLY) {
+                                    Text(
+                                        text = stringResource(R.string.plan_type_sell_only_badge),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    val successCol = successColor()
+                                    Text(
+                                        text = if (plan.isEnabled) stringResource(R.string.plan_details_active) else stringResource(R.string.plan_details_paused),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (plan.isEnabled) successCol else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -669,58 +681,60 @@ fun PlanDetailsScreen(
                                     onToggle = { configExpanded = !configExpanded }
                                 )
                                 if (configExpanded) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
+                                    if (plan.planType != PlanType.SELL_ONLY) {
                                         Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Default.AttachMoney,
-                                                contentDescription = null,
-                                                tint = accentColor(),
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Column {
-                                                Text(
-                                                    text = stringResource(R.string.plan_details_amount),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                Text(
-                                                    text = "${plan.amount} ${plan.fiat}",
-                                                    fontWeight = FontWeight.Medium
-                                                )
-                                            }
-                                        }
-                                        if (plan.exchange == Exchange.BINANCE) {
-                                            IconButton(
-                                                onClick = { showLotSizeInfo = true }
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.weight(1f)
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Default.Info,
+                                                    imageVector = Icons.Default.AttachMoney,
                                                     contentDescription = null,
                                                     tint = accentColor(),
                                                     modifier = Modifier.size(20.dp)
                                                 )
+                                                Spacer(modifier = Modifier.width(12.dp))
+                                                Column {
+                                                    Text(
+                                                        text = stringResource(R.string.plan_details_amount),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                    Text(
+                                                        text = "${plan.amount} ${plan.fiat}",
+                                                        fontWeight = FontWeight.Medium
+                                                    )
+                                                }
+                                            }
+                                            if (plan.exchange == Exchange.BINANCE) {
+                                                IconButton(
+                                                    onClick = { showLotSizeInfo = true }
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Info,
+                                                        contentDescription = null,
+                                                        tint = accentColor(),
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
                                             }
                                         }
-                                    }
 
-                                    val frequencyDisplayText = if (plan.frequency == com.accbot.dca.domain.model.DcaFrequency.CUSTOM && plan.cronExpression != null) {
-                                        com.accbot.dca.domain.util.CronUtils.describeCron(plan.cronExpression) ?: stringResource(plan.frequency.displayNameRes)
-                                    } else {
-                                        stringResource(plan.frequency.displayNameRes)
+                                        val frequencyDisplayText = if (plan.frequency == com.accbot.dca.domain.model.DcaFrequency.CUSTOM && plan.cronExpression != null) {
+                                            com.accbot.dca.domain.util.CronUtils.describeCron(plan.cronExpression) ?: stringResource(plan.frequency.displayNameRes)
+                                        } else {
+                                            stringResource(plan.frequency.displayNameRes)
+                                        }
+                                        PlanConfigRow(
+                                            icon = Icons.Default.Schedule,
+                                            label = stringResource(R.string.plan_details_frequency),
+                                            value = frequencyDisplayText
+                                        )
                                     }
-                                    PlanConfigRow(
-                                        icon = Icons.Default.Schedule,
-                                        label = stringResource(R.string.plan_details_frequency),
-                                        value = frequencyDisplayText
-                                    )
 
                                     if (plan.planType != PlanType.SELL_ONLY) {
                                         PlanConfigRow(
@@ -730,50 +744,52 @@ fun PlanDetailsScreen(
                                         )
                                     }
 
-                                    // Strategy (merged from separate card)
-                                    HorizontalDivider()
+                                    if (plan.planType != PlanType.SELL_ONLY) {
+                                        // Strategy (merged from separate card)
+                                        HorizontalDivider()
 
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
                                         Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Icon(
-                                                imageVector = when (plan.strategy) {
-                                                    is DcaStrategy.Classic -> Icons.Default.Repeat
-                                                    is DcaStrategy.AthBased -> Icons.AutoMirrored.Filled.TrendingDown
-                                                    is DcaStrategy.FearAndGreed -> Icons.Default.Psychology
-                                                },
-                                                contentDescription = null,
-                                                tint = accentColor(),
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Column {
-                                                Text(
-                                                    text = stringResource(plan.strategy.displayNameRes),
-                                                    fontWeight = FontWeight.Medium
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(
+                                                    imageVector = when (plan.strategy) {
+                                                        is DcaStrategy.Classic -> Icons.Default.Repeat
+                                                        is DcaStrategy.AthBased -> Icons.AutoMirrored.Filled.TrendingDown
+                                                        is DcaStrategy.FearAndGreed -> Icons.Default.Psychology
+                                                    },
+                                                    contentDescription = null,
+                                                    tint = accentColor(),
+                                                    modifier = Modifier.size(20.dp)
                                                 )
-                                                Text(
-                                                    text = stringResource(plan.strategy.descriptionRes),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                Spacer(modifier = Modifier.width(12.dp))
+                                                Column {
+                                                    Text(
+                                                        text = stringResource(plan.strategy.displayNameRes),
+                                                        fontWeight = FontWeight.Medium
+                                                    )
+                                                    Text(
+                                                        text = stringResource(plan.strategy.descriptionRes),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                            IconButton(
+                                                onClick = { showStrategyInfo = true }
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Info,
+                                                    contentDescription = stringResource(R.string.add_plan_strategy_info),
+                                                    tint = accentColor(),
+                                                    modifier = Modifier.size(20.dp)
                                                 )
                                             }
-                                        }
-                                        IconButton(
-                                            onClick = { showStrategyInfo = true }
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Info,
-                                                contentDescription = stringResource(R.string.add_plan_strategy_info),
-                                                tint = accentColor(),
-                                                modifier = Modifier.size(20.dp)
-                                            )
                                         }
                                     }
 
