@@ -7,6 +7,7 @@ import com.accbot.dca.data.local.UserPreferences
 import com.accbot.dca.domain.model.DcaFrequency
 import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.Exchange
+import com.accbot.dca.domain.model.PlanType
 import com.accbot.dca.domain.util.CronUtils
 import java.math.BigDecimal
 import java.time.Duration
@@ -46,10 +47,14 @@ class CreateDcaPlanUseCase @Inject constructor(
         connectionId: Long? = null,
         name: String = "",
         allowSells: Boolean = false,
-        targetProfitAmount: BigDecimal? = null
-    ) {
+        targetProfitAmount: BigDecimal? = null,
+        planType: PlanType = PlanType.DCA
+    ): Long {
+        val sellOnly = planType == PlanType.SELL_ONLY
         val now = Instant.now()
-        val nextExecution = if (frequency == DcaFrequency.CUSTOM && cronExpression != null) {
+        val nextExecution = if (sellOnly) {
+            null
+        } else if (frequency == DcaFrequency.CUSTOM && cronExpression != null) {
             CronUtils.getNextExecution(cronExpression, now)
                 ?: now.plus(Duration.ofMinutes(1440))
         } else {
@@ -70,26 +75,28 @@ class CreateDcaPlanUseCase @Inject constructor(
             name = name.trim(),
             crypto = crypto,
             fiat = fiat,
-            amount = amount,
-            frequency = frequency,
-            cronExpression = if (frequency == DcaFrequency.CUSTOM) cronExpression else null,
+            amount = if (sellOnly) BigDecimal.ZERO else amount,
+            frequency = if (sellOnly) DcaFrequency.DAILY else frequency,
+            cronExpression = if (!sellOnly && frequency == DcaFrequency.CUSTOM) cronExpression else null,
             strategy = strategy,
-            isEnabled = true,
-            withdrawalEnabled = withdrawalEnabled,
-            withdrawalAddress = withdrawalAddress,
+            isEnabled = !sellOnly,
+            withdrawalEnabled = !sellOnly && withdrawalEnabled,
+            withdrawalAddress = if (sellOnly) null else withdrawalAddress,
             createdAt = now,
             nextExecutionAt = nextExecution,
             targetAmount = targetAmount,
             displayOrder = nextDisplayOrder,
-            allowSells = allowSells,
-            targetProfitAmount = targetProfitAmount
+            allowSells = sellOnly || allowSells,
+            targetProfitAmount = targetProfitAmount,
+            planType = planType
         )
 
-        dcaPlanDao.insertPlan(plan)
+        val planId = dcaPlanDao.insertPlan(plan)
 
         // Auto-enable Market Pulse when creating a plan with market-aware strategy
         if (strategy is DcaStrategy.AthBased || strategy is DcaStrategy.FearAndGreed) {
             userPreferences.setMarketPulseEnabled(true)
         }
+        return planId
     }
 }

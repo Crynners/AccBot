@@ -190,7 +190,8 @@ class BackupDataRestorer @Inject constructor(
                                 nextExecutionAt = entity.nextExecutionAt,
                                 targetAmount = entity.targetAmount,
                                 allowSells = plan.allowSells ?: match.allowSells,
-                                targetProfitAmount = profitTarget
+                                targetProfitAmount = profitTarget,
+                                planType = plan.planType?.let { entity.planType } ?: match.planType
                             ))
                             planIdMap[plan.id] = match.id
                         } else {
@@ -230,7 +231,11 @@ class BackupDataRestorer @Inject constructor(
                         )
                         if (existing != null) continue // Already imported on this connection, skip
                     }
-                    transactionDao.insertTransaction(tx.toEntity(remappedPlanId, connectionId))
+                    val entity = tx.toEntity(remappedPlanId, connectionId)
+                    if (entity.isManualEntry && transactionDao.findManualEntries(remappedPlanId, entity.executedAt).any {
+                            it.cryptoAmount.compareTo(entity.cryptoAmount) == 0 && it.price.compareTo(entity.price) == 0
+                        }) continue // Same manual entry already present (restoring the same backup twice)
+                    transactionDao.insertTransaction(entity)
                 }
 
                 // 3. Insert withdrawals with remapped planId
@@ -382,7 +387,8 @@ class BackupDataRestorer @Inject constructor(
             targetAmount = targetAmount?.let { BigDecimal(it) },
             displayOrder = displayOrder ?: 0,
             allowSells = allowSells ?: false,
-            targetProfitAmount = targetProfitAmount?.let { BigDecimal(it) }
+            targetProfitAmount = targetProfitAmount?.let { BigDecimal(it) },
+            planType = planType.toEnumOrDefault(PlanType.DCA)
         )
     }
 
@@ -405,7 +411,9 @@ class BackupDataRestorer @Inject constructor(
         executedAt = Instant.ofEpochMilli(executedAt),
         side = try { com.accbot.dca.domain.model.TransactionSide.valueOf(side) } catch (e: Exception) { com.accbot.dca.domain.model.TransactionSide.BUY },
         limitPrice = limitPrice?.let { BigDecimal(it) },
-        requestedCryptoAmount = requestedCryptoAmount?.let { BigDecimal(it) }
+        requestedCryptoAmount = requestedCryptoAmount?.let { BigDecimal(it) },
+        trigger = trigger.toEnumOrDefault(PurchaseTrigger.SCHEDULED),
+        isManualEntry = isManualEntry ?: false
     )
 
     private fun BackupWithdrawal.toEntity(remappedPlanId: Long, connectionId: Long?) = WithdrawalEntity(
@@ -444,3 +452,7 @@ class BackupDataRestorer @Inject constructor(
         thresholdAmount = BigDecimal(thresholdAmount)
     )
 }
+
+/** Parses an enum name from a backup; null or unknown values fall back to [default]. */
+private inline fun <reified E : Enum<E>> String?.toEnumOrDefault(default: E): E =
+    this?.let { name -> enumValues<E>().firstOrNull { it.name == name } } ?: default

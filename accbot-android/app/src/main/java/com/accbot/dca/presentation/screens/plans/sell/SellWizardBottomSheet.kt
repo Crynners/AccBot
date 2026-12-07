@@ -41,6 +41,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,10 +53,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.AnnotatedString
+import com.accbot.dca.presentation.components.AmountVisualTransformation
+import com.accbot.dca.presentation.components.normalizeDecimalInput
+import com.accbot.dca.presentation.components.normalizeSignedDecimalInput
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -340,16 +341,36 @@ private fun SellInfoBlock(state: SellWizardViewModel.UiState) {
 
 @Composable
 private fun AvgBuyField(state: SellWizardViewModel.UiState, vm: SellWizardViewModel) {
-    Text(
-        stringResource(R.string.sell_wizard_avg_buy),
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold
-    )
-    Spacer(Modifier.height(4.dp))
+    var showInfo by rememberSaveable { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.sell_wizard_avg_buy),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        IconButton(onClick = { showInfo = true }, modifier = Modifier.size(32.dp)) {
+            Icon(
+                Icons.Filled.Info,
+                contentDescription = stringResource(R.string.sell_wizard_avg_buy_info_title),
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    if (showInfo) {
+        AlertDialog(
+            onDismissRequest = { showInfo = false },
+            title = { Text(stringResource(R.string.sell_wizard_avg_buy_info_title)) },
+            text = { Text(stringResource(R.string.sell_wizard_avg_buy_info_text)) },
+            confirmButton = {
+                TextButton(onClick = { showInfo = false }) { Text(stringResource(android.R.string.ok)) }
+            }
+        )
+    }
     OutlinedTextField(
         value = state.avgBuyPriceInput,
-        onValueChange = vm::setAvgBuyPrice,
-        visualTransformation = ThousandSeparator,
+        onValueChange = { vm.setAvgBuyPrice(normalizeDecimalInput(it, state.avgBuyPriceInput)) },
+        visualTransformation = AmountVisualTransformation,
         trailingIcon = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (state.avgBuyPriceManual && state.avgBuyPriceAuto != null) {
@@ -368,15 +389,17 @@ private fun AvgBuyField(state: SellWizardViewModel.UiState, vm: SellWizardViewMo
         },
         supportingText = {
             Text(
-                stringResource(
-                    when {
-                        state.avgBuyPriceAuto == null && state.avgBuyPriceInput.isBlank() ->
-                            R.string.sell_wizard_avg_buy_helper_required
-                        state.avgBuyPriceManual ->
-                            R.string.sell_wizard_avg_buy_helper_manual
-                        else -> R.string.sell_wizard_avg_buy_helper_auto
-                    }
-                )
+                when {
+                    state.avgBuyPriceAuto == null && state.avgBuyPriceInput.isBlank() ->
+                        stringResource(R.string.sell_wizard_avg_buy_helper_required)
+                    state.avgBuyPriceManual ->
+                        stringResource(R.string.sell_wizard_avg_buy_helper_manual)
+                    else -> stringResource(
+                        R.string.sell_wizard_avg_buy_helper_auto,
+                        NumberFormatters.crypto(state.availableToSell),
+                        state.crypto
+                    )
+                }
             )
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -399,13 +422,14 @@ private fun AmountField(
     Spacer(Modifier.height(4.dp))
     OutlinedTextField(
         value = state.amountInput,
-        onValueChange = vm::setAmount,
+        onValueChange = { vm.setAmount(normalizeDecimalInput(it, state.amountInput)) },
+        visualTransformation = AmountVisualTransformation,
         isError = amountError != null,
         supportingText = {
             val pctText = state.summary?.amountPct
             when {
                 amountError != null -> Text(amountError.localizedText(), color = MaterialTheme.colorScheme.error)
-                pctText != null -> Text(stringResource(R.string.sell_wizard_amount_pct_hint, pctText.toPlainString()))
+                pctText != null -> Text(stringResource(R.string.sell_wizard_amount_pct_hint, formatPct(pctText)))
             }
         },
         trailingIcon = {
@@ -491,8 +515,8 @@ private fun PriceField(
     Spacer(Modifier.height(4.dp))
     OutlinedTextField(
         value = state.priceInput,
-        onValueChange = vm::setPrice,
-        visualTransformation = ThousandSeparator,
+        onValueChange = { vm.setPrice(normalizeDecimalInput(it, state.priceInput)) },
+        visualTransformation = AmountVisualTransformation,
         isError = priceError != null,
         supportingText = priceError?.let { err ->
             { Text(err.localizedText(), color = MaterialTheme.colorScheme.error) }
@@ -541,8 +565,11 @@ private fun NetField(
     Spacer(Modifier.height(4.dp))
     OutlinedTextField(
         value = state.netInput,
-        onValueChange = if (state.ladderEnabled) vm::setLadderNetTarget else vm::setNetFiat,
-        visualTransformation = ThousandSeparator,
+        onValueChange = {
+            val v = normalizeDecimalInput(it, state.netInput)
+            if (state.ladderEnabled) vm.setLadderNetTarget(v) else vm.setNetFiat(v)
+        },
+        visualTransformation = AmountVisualTransformation,
         isError = !state.ladderEnabled && netError != null,
         supportingText = netError?.takeIf { !state.ladderEnabled }?.let { err ->
             { Text(err.localizedText(), color = MaterialTheme.colorScheme.error) }
@@ -558,6 +585,25 @@ private fun NetField(
         modifier = Modifier.fillMaxWidth(),
         singleLine = true
     )
+    // Single-order mode already shows the same profit in the always-visible OrderSummary row.
+    if (state.ladderEnabled) run {
+        val profit: BigDecimal?
+        val pct: BigDecimal?
+        run {
+            val totalAmount = state.ladderPreview.fold(BigDecimal.ZERO) { acc, o -> acc + o.cryptoAmount }
+            val totalNet = LadderGenerator.totalNetProceeds(state.ladderPreview, state.feeRate)
+            profit = if (state.ladderPreview.isEmpty()) null else SellProfit.profit(totalAmount, totalNet, state.avgBuyPrice)
+            pct = SellProfit.profitPct(totalAmount, profit, state.avgBuyPrice)
+        }
+        if (profit != null && pct != null) {
+            Text(
+                stringResource(R.string.sell_wizard_net_profit_line, signedFiat(profit), state.fiat, signedPct(pct)),
+                style = MaterialTheme.typography.bodySmall,
+                color = profitColor(profit) ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
     if (!state.ladderEnabled) {
         Text(
             stringResource(R.string.sell_wizard_net_preset_label),
@@ -596,18 +642,20 @@ private fun OrderSummary(state: SellWizardViewModel.UiState) {
         "${NumberFormatters.fiat(s.proceeds)} ${state.fiat}"
     )
     if (state.feeRate > BigDecimal.ZERO) {
-        val feePct = state.feeRate.multiply(BigDecimal(100))
-            .setScale(2, RoundingMode.HALF_UP).toPlainString()
+        val feePct = formatLocalePlain(state.feeRate.multiply(BigDecimal(100)), 2)
         InfoRow(
             stringResource(R.string.sell_wizard_summary_fee),
             "-${NumberFormatters.fiat(s.feeAmount)} ${state.fiat} ($feePct %)"
         )
+        InfoRow(
+            stringResource(R.string.sell_wizard_summary_net_proceeds),
+            "${NumberFormatters.fiat(s.netProceeds)} ${state.fiat}"
+        )
     }
     if (s.netProfit != null && s.netProfitPct != null) {
-        val sign = if (s.netProfit >= BigDecimal.ZERO) "+" else ""
         InfoRow(
             label = stringResource(R.string.sell_wizard_summary_net_profit),
-            value = "$sign${NumberFormatters.fiat(s.netProfit)} ${state.fiat} ($sign${s.netProfitPct.toPlainString()} %)",
+            value = "${signedFiat(s.netProfit)} ${state.fiat} (${signedPct(s.netProfitPct)})",
             color = when {
                 s.netProfit > BigDecimal.ZERO -> successColor()
                 s.netProfit < BigDecimal.ZERO -> Error
@@ -783,7 +831,19 @@ private fun SellConfirmStep(
         } else {
             SummaryRow(stringResource(R.string.sell_wizard_confirm_amount), "${NumberFormatters.crypto(amountBD)} ${state.crypto}")
             SummaryRow(stringResource(R.string.sell_wizard_confirm_limit_price), "${NumberFormatters.fiat(priceBD)} ${state.fiat}")
-            SummaryRow(stringResource(R.string.sell_wizard_confirm_proceeds), "${NumberFormatters.fiat(proceeds)} ${state.fiat}")
+            SummaryRow(
+                stringResource(R.string.sell_wizard_confirm_proceeds),
+                "${NumberFormatters.fiat(state.summary?.netProceeds ?: proceeds)} ${state.fiat}"
+            )
+            val confirmProfit = state.summary?.netProfit
+            val confirmPct = state.summary?.netProfitPct
+            SummaryRow(
+                stringResource(R.string.sell_wizard_confirm_profit),
+                if (confirmProfit != null && confirmPct != null) {
+                    "${signedFiat(confirmProfit)} ${state.fiat} (${signedPct(confirmPct)})"
+                } else "-",
+                valueColor = confirmProfit?.let { profitColor(it) }
+            )
         }
 
         LossBannerSection(state)
@@ -884,7 +944,7 @@ private fun SellConfirmStep(
 }
 
 @Composable
-private fun SummaryRow(label: String, value: String) {
+private fun SummaryRow(label: String, value: String, valueColor: Color? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -899,7 +959,8 @@ private fun SummaryRow(label: String, value: String) {
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            color = valueColor ?: Color.Unspecified
         )
     }
 }
@@ -978,12 +1039,15 @@ private fun LadderControls(state: SellWizardViewModel.UiState, vm: SellWizardVie
     // From / To
     Spacer(Modifier.height(8.dp))
     val rangeTransform = if (state.ladderRangeMode == SellWizardViewModel.LadderRangeMode.PRICE)
-        ThousandSeparator else VisualTransformation.None
+        AmountVisualTransformation else VisualTransformation.None
     val rangeError = state.ladderHardError != null
+    val normalizeRange: (String, String) -> String =
+        if (state.ladderRangeMode == SellWizardViewModel.LadderRangeMode.PRICE) { i, p -> normalizeDecimalInput(i, p) }
+        else { i, p -> normalizeSignedDecimalInput(i, p) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = state.ladderFromInput,
-            onValueChange = vm::setLadderFrom,
+            onValueChange = { vm.setLadderFrom(normalizeRange(it, state.ladderFromInput)) },
             label = { Text(stringResource(R.string.sell_wizard_ladder_from)) },
             visualTransformation = rangeTransform,
             isError = rangeError,
@@ -993,7 +1057,7 @@ private fun LadderControls(state: SellWizardViewModel.UiState, vm: SellWizardVie
         )
         OutlinedTextField(
             value = state.ladderToInput,
-            onValueChange = vm::setLadderTo,
+            onValueChange = { vm.setLadderTo(normalizeRange(it, state.ladderToInput)) },
             label = { Text(stringResource(R.string.sell_wizard_ladder_to)) },
             visualTransformation = rangeTransform,
             isError = rangeError,
@@ -1015,7 +1079,7 @@ private fun LadderControls(state: SellWizardViewModel.UiState, vm: SellWizardVie
     Spacer(Modifier.height(8.dp))
     OutlinedTextField(
         value = state.ladderCountInput,
-        onValueChange = vm::setLadderCount,
+        onValueChange = { vm.setLadderCount(it.filter { c -> c in '0'..'9' }) },
         label = { Text(stringResource(R.string.sell_wizard_ladder_count)) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier.fillMaxWidth(),
@@ -1048,6 +1112,40 @@ private fun LadderControls(state: SellWizardViewModel.UiState, vm: SellWizardVie
     }
 }
 
+private fun formatLocalePlain(v: BigDecimal, digits: Int): String {
+    val nf = java.text.NumberFormat.getNumberInstance(java.util.Locale.getDefault()).apply {
+        minimumFractionDigits = digits
+        maximumFractionDigits = digits
+    }
+    return nf.format(v.setScale(digits, RoundingMode.HALF_UP))
+}
+
+private fun formatPct(pct: BigDecimal): String {
+    val nf = java.text.NumberFormat.getNumberInstance(java.util.Locale.getDefault()).apply {
+        minimumFractionDigits = 1
+        maximumFractionDigits = 1
+    }
+    return nf.format(pct.abs())
+}
+
+/** "+1 234,00" / "-5,00" - sign is always explicit, never "+-". */
+private fun signedFiat(v: BigDecimal): String =
+    (if (v.signum() < 0) "-" else "+") + NumberFormatters.fiat(v.abs())
+
+private fun signedFiatWhole(v: BigDecimal): String =
+    if (v.setScale(0, RoundingMode.HALF_UP).signum() == 0) NumberFormatters.fiatWhole(BigDecimal.ZERO)
+    else (if (v.signum() < 0) "-" else "+") + NumberFormatters.fiatWhole(v.abs())
+
+private fun signedPct(v: BigDecimal): String =
+    (if (v.signum() < 0) "-" else "+") + formatPct(v) + " %"
+
+@Composable
+private fun profitColor(v: BigDecimal): Color? = when {
+    v.signum() > 0 -> successColor()
+    v.signum() < 0 -> Error
+    else -> null
+}
+
 @Composable
 private fun LadderPreviewTable(
     preview: List<com.accbot.dca.domain.usecase.LadderOrder>,
@@ -1057,83 +1155,64 @@ private fun LadderPreviewTable(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth()) {
-            Text("#", modifier = Modifier.weight(0.4f), style = MaterialTheme.typography.labelSmall)
+            Text("#", modifier = Modifier.weight(0.3f), maxLines = 1, style = MaterialTheme.typography.labelSmall)
             Text(stringResource(R.string.sell_wizard_amount), modifier = Modifier.weight(1.4f), style = MaterialTheme.typography.labelSmall)
             Text(stringResource(R.string.sell_wizard_limit_price), modifier = Modifier.weight(1.6f), style = MaterialTheme.typography.labelSmall)
-            Text(stringResource(R.string.sell_wizard_ladder_table_profit), modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.sell_wizard_ladder_table_profit), modifier = Modifier.weight(1.4f), style = MaterialTheme.typography.labelSmall)
             Text(stringResource(R.string.sell_wizard_ladder_table_net), modifier = Modifier.weight(1.6f), style = MaterialTheme.typography.labelSmall)
         }
         androidx.compose.material3.HorizontalDivider()
         var totalNet = BigDecimal.ZERO
+        var totalAmount = BigDecimal.ZERO
         preview.forEachIndexed { i, o ->
-            val gross = o.cryptoAmount * o.limitPrice
-            val net = gross * (BigDecimal.ONE - feeRate)
-            val profitPctText = if (avg != null && avg > BigDecimal.ZERO) {
-                val pct = (o.limitPrice - avg).divide(avg, 4, RoundingMode.HALF_UP)
-                    .multiply(BigDecimal(100)).setScale(1, RoundingMode.HALF_UP)
-                "${if (pct.signum() >= 0) "+" else ""}${pct.toPlainString()} %"
-            } else "-"
+            val net = SellProfit.net(o.cryptoAmount, o.limitPrice, feeRate)
+            val profit = SellProfit.profit(o.cryptoAmount, net, avg)
+            val pct = SellProfit.profitPct(o.cryptoAmount, profit, avg)
             totalNet += net
+            totalAmount += o.cryptoAmount
             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                Text("${i + 1}", modifier = Modifier.weight(0.4f), style = MaterialTheme.typography.bodySmall)
+                Text("${i + 1}", modifier = Modifier.weight(0.3f), maxLines = 1, style = MaterialTheme.typography.bodySmall)
                 Text(NumberFormatters.crypto(o.cryptoAmount), modifier = Modifier.weight(1.4f), style = MaterialTheme.typography.bodySmall)
                 Text(NumberFormatters.fiat(o.limitPrice), modifier = Modifier.weight(1.6f), style = MaterialTheme.typography.bodySmall)
-                Text(profitPctText, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                Text(NumberFormatters.fiat(net.setScale(2, RoundingMode.HALF_UP)), modifier = Modifier.weight(1.6f), style = MaterialTheme.typography.bodySmall)
+                Column(modifier = Modifier.weight(1.4f)) {
+                    if (profit != null && pct != null) {
+                        val c = profitColor(profit.setScale(0, RoundingMode.HALF_UP)) ?: Color.Unspecified
+                        Text(signedFiatWhole(profit), maxLines = 1, style = MaterialTheme.typography.bodySmall, color = c)
+                        Text(signedPct(pct), maxLines = 1, style = MaterialTheme.typography.labelSmall, color = c)
+                    } else {
+                        Text("-", maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text(NumberFormatters.fiat(net), modifier = Modifier.weight(1.6f), style = MaterialTheme.typography.bodySmall)
             }
         }
         androidx.compose.material3.HorizontalDivider()
-        Text(
-            "${stringResource(R.string.sell_wizard_ladder_preview_total)}: ${NumberFormatters.fiat(totalNet.setScale(2, RoundingMode.HALF_UP))} $fiat",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(top = 4.dp)
-        )
-    }
-}
-
-/**
- * Locale-aware thousand-separator visual transformation. The user keeps typing raw digits
- * (with '.' or ',' for decimal); only the visual presentation is grouped using the active
- * locale's grouping separator (e.g. CS uses non-breaking space, EN uses ',').
- */
-private val ThousandSeparator: VisualTransformation = VisualTransformation { text ->
-    val raw = text.text
-    if (raw.isEmpty()) return@VisualTransformation TransformedText(text, OffsetMapping.Identity)
-    val groupChar = java.text.DecimalFormatSymbols.getInstance(java.util.Locale.getDefault()).groupingSeparator
-    val transformed = formatThousands(raw, groupChar)
-    TransformedText(
-        AnnotatedString(transformed),
-        object : OffsetMapping {
-            override fun originalToTransformed(offset: Int): Int {
-                if (offset <= 0) return 0
-                val capped = offset.coerceAtMost(raw.length)
-                return formatThousands(raw.substring(0, capped), groupChar).length
-            }
-
-            override fun transformedToOriginal(offset: Int): Int {
-                if (offset <= 0) return 0
-                if (offset >= transformed.length) return raw.length
-                var seen = 0
-                var orig = 0
-                for (ch in transformed) {
-                    if (seen >= offset) break
-                    seen++
-                    if (ch != groupChar) orig++
-                }
-                return orig.coerceAtMost(raw.length)
-            }
+        val totalNetR = LadderGenerator.totalNetProceeds(preview, feeRate) // same total as the net field
+        val totalProfit = SellProfit.profit(totalAmount, totalNetR, avg)
+        val totalPct = SellProfit.profitPct(totalAmount, totalProfit, avg)
+        if (totalProfit != null && totalPct != null) {
+            Text(
+                stringResource(
+                    R.string.sell_wizard_ladder_total_with_profit,
+                    NumberFormatters.fiat(totalNetR),
+                    signedFiat(totalProfit),
+                    fiat,
+                    signedPct(totalPct)
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = profitColor(totalProfit) ?: Color.Unspecified,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        } else {
+            Text(
+                "${stringResource(R.string.sell_wizard_ladder_preview_total)}: ${NumberFormatters.fiat(totalNetR)} $fiat",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
-    )
-}
-
-private fun formatThousands(s: String, groupChar: Char): String {
-    val dotIdx = s.indexOfAny(charArrayOf('.', ','))
-    val intPart = if (dotIdx >= 0) s.substring(0, dotIdx) else s
-    val rest = if (dotIdx >= 0) s.substring(dotIdx) else ""
-    val grouped = if (intPart.length <= 3) intPart
-                  else intPart.reversed().chunked(3).joinToString(groupChar.toString()).reversed()
-    return grouped + rest
+    }
 }
 
 @Composable

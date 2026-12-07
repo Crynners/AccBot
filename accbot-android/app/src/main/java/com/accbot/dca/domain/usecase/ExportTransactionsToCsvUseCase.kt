@@ -88,7 +88,7 @@ class ExportTransactionsToCsvUseCase @Inject constructor(
     private fun generateCsv(transactions: List<TransactionEntity>): String {
         return buildString {
             // CSV header
-            appendLine("Date,Exchange,Crypto,Fiat,Crypto Amount,Fiat Amount,Price,Fee,Fee Asset,Status,Order ID,Error,Warning,Side")
+            appendLine("Date,Exchange,Crypto,Fiat,Crypto Amount,Fiat Amount,Price,Fee,Fee Asset,Status,Order ID,Error,Warning,Side,Manual Entry")
 
             // Data rows
             transactions.forEach { tx ->
@@ -119,6 +119,8 @@ class ExportTransactionsToCsvUseCase @Inject constructor(
                 append(escapeCsvField(tx.warningMessage ?: ""))
                 append(",")
                 append(tx.side.name)
+                append(",")
+                append(tx.isManualEntry.toString())
                 appendLine()
             }
         }

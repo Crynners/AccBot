@@ -25,7 +25,8 @@ fun DcaPlanEntity.toDomain() = DcaPlan(
     targetAmount = targetAmount,
     displayOrder = displayOrder,
     allowSells = allowSells,
-    targetProfitAmount = targetProfitAmount
+    targetProfitAmount = targetProfitAmount,
+    planType = planType
 )
 
 fun DcaPlan.toEntity() = DcaPlanEntity(
@@ -48,7 +49,8 @@ fun DcaPlan.toEntity() = DcaPlanEntity(
     targetAmount = targetAmount,
     displayOrder = displayOrder,
     allowSells = allowSells,
-    targetProfitAmount = targetProfitAmount
+    targetProfitAmount = targetProfitAmount,
+    planType = planType
 )
 
 fun TransactionEntity.toDomain() = Transaction(
@@ -70,7 +72,9 @@ fun TransactionEntity.toDomain() = Transaction(
     executedAt = executedAt,
     side = side,
     limitPrice = limitPrice,
-    requestedCryptoAmount = requestedCryptoAmount
+    requestedCryptoAmount = requestedCryptoAmount,
+    trigger = trigger,
+    isManualEntry = isManualEntry
 )
 
 fun Transaction.toEntity() = TransactionEntity(
@@ -92,7 +96,9 @@ fun Transaction.toEntity() = TransactionEntity(
     executedAt = executedAt,
     side = side,
     limitPrice = limitPrice,
-    requestedCryptoAmount = requestedCryptoAmount
+    requestedCryptoAmount = requestedCryptoAmount,
+    trigger = trigger,
+    isManualEntry = isManualEntry
 )
 
 fun NotificationEntity.toDomain() = AppNotification(

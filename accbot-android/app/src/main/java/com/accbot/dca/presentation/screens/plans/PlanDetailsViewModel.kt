@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
 import com.accbot.dca.data.local.*
 import com.accbot.dca.data.remote.MarketDataService
+import com.accbot.dca.domain.model.canBuy
 import com.accbot.dca.domain.model.DcaPlan
 import com.accbot.dca.domain.model.PlanPnL
 import com.accbot.dca.domain.model.Transaction
@@ -14,11 +15,22 @@ import com.accbot.dca.scheduler.DcaAlarmScheduler
 import com.accbot.dca.domain.model.TransactionSide
 import com.accbot.dca.domain.usecase.ApiImportProgress
 import com.accbot.dca.domain.usecase.ImportRange
+import com.accbot.dca.domain.usecase.defaultImportRange
 import com.accbot.dca.domain.usecase.ApiImportResultState
 import com.accbot.dca.domain.usecase.CalculatePlanPnLUseCase
 import com.accbot.dca.domain.usecase.CancelSellOrderUseCase
+import com.accbot.dca.domain.usecase.CheckManualBuyAllowanceUseCase
+import com.accbot.dca.domain.usecase.ManualBuyCheck
+import com.accbot.dca.domain.usecase.AddManualEntryUseCase
+import com.accbot.dca.domain.usecase.DeleteManualEntryUseCase
+import com.accbot.dca.domain.usecase.ManualEntryError
+import com.accbot.dca.domain.usecase.ManualEntryException
+import com.accbot.dca.domain.usecase.ManualEntryValues
+import com.accbot.dca.domain.usecase.UpdateManualEntryUseCase
 import com.accbot.dca.domain.usecase.ImportTradeHistoryUseCase
 import com.accbot.dca.domain.usecase.ResolvePendingTransactionsUseCase
+import com.accbot.dca.domain.usecase.SellAvailability
+import com.accbot.dca.domain.usecase.sellAvailability
 import com.accbot.dca.exchange.ExchangeApiFactory
 import com.accbot.dca.presentation.utils.NumberFormatters
 import com.accbot.dca.R
@@ -32,6 +44,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.math.BigDecimal
+import java.util.UUID
 import java.math.RoundingMode
 import java.time.Instant
 import javax.inject.Inject
@@ -71,7 +84,9 @@ data class PlanDetailsUiState(
      * the given number of open sell orders. UI should show a blocking dialog explaining the
      * user must cancel them first.
      */
-    val deleteBlockedOpenOrders: Boolean = false
+    val deleteBlockedOpenOrders: Boolean = false,
+    /** Non-null while the "Buy now" dialog is open; carries the 24h check that picks its variant. */
+    val buyNowConfirm: ManualBuyCheck? = null
 )
 
 @HiltViewModel
@@ -87,7 +102,11 @@ class PlanDetailsViewModel @Inject constructor(
     private val importTradeHistoryUseCase: ImportTradeHistoryUseCase,
     private val calculatePlanPnLUseCase: CalculatePlanPnLUseCase,
     private val cancelSellOrderUseCase: CancelSellOrderUseCase,
-    private val resolvePendingTransactionsUseCase: ResolvePendingTransactionsUseCase
+    private val resolvePendingTransactionsUseCase: ResolvePendingTransactionsUseCase,
+    private val checkManualBuyAllowance: CheckManualBuyAllowanceUseCase,
+    private val addManualEntryUseCase: AddManualEntryUseCase,
+    private val updateManualEntryUseCase: UpdateManualEntryUseCase,
+    private val deleteManualEntryUseCase: DeleteManualEntryUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlanDetailsUiState())
@@ -99,8 +118,32 @@ class PlanDetailsViewModel @Inject constructor(
     private val _openSells = MutableStateFlow<List<Transaction>>(emptyList())
     val openSells: StateFlow<List<Transaction>> = _openSells.asStateFlow()
 
-    private val _sellUiVisible = MutableStateFlow(false)
-    val sellUiVisible: StateFlow<Boolean> = _sellUiVisible.asStateFlow()
+    private val _manualEntries = MutableStateFlow<List<Transaction>>(emptyList())
+    val manualEntries: StateFlow<List<Transaction>> = _manualEntries.asStateFlow()
+
+    private data class SellPrereq(
+        val allowSells: Boolean,
+        val tradingEnabled: Boolean,
+        val hasCredentials: Boolean,
+        val supportsLimitSell: Boolean
+    )
+
+    private val _sellPrereq = MutableStateFlow<SellPrereq?>(null)
+    private var loadedPlan: DcaPlan? = null
+
+    /** null = plan does not allow sells (no Sell button); otherwise availability or the reason it is blocked. */
+    val sellAvailability: StateFlow<SellAvailability?> =
+        combine(_sellPrereq, _planPnL) { prereq, pnl ->
+            prereq?.let {
+                sellAvailability(
+                    allowSells = it.allowSells,
+                    tradingEnabled = it.tradingEnabled,
+                    hasCredentials = it.hasCredentials,
+                    supportsLimitSell = it.supportsLimitSell,
+                    held = pnl?.currentCryptoHeld ?: BigDecimal.ZERO
+                )
+            }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _snackbar = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val snackbar: SharedFlow<String> = _snackbar.asSharedFlow()
@@ -111,6 +154,7 @@ class PlanDetailsViewModel @Inject constructor(
     private var planId: Long = 0
     private var transactionCollectionJob: Job? = null
     private var openSellsJob: Job? = null
+    private var manualEntriesJob: Job? = null
     private var priceJob: Job? = null
     private var balanceJob: Job? = null
 
@@ -118,6 +162,13 @@ class PlanDetailsViewModel @Inject constructor(
         this.planId = planId
         transactionCollectionJob?.cancel()
         openSellsJob?.cancel()
+        manualEntriesJob?.cancel()
+
+        manualEntriesJob = viewModelScope.launch {
+            transactionDao.observeManualEntriesForPlan(planId).collect { entities ->
+                _manualEntries.value = entities.map { it.toDomain() }
+            }
+        }
 
         // Observe open sells for the plan independently of the main transactions flow.
         openSellsJob = viewModelScope.launch {
@@ -139,8 +190,9 @@ class PlanDetailsViewModel @Inject constructor(
 
                 val plan = planEntity.toDomain()
 
-                // Compute sell UI visibility: plan opt-in + master switch + exchange capability.
-                _sellUiVisible.value = computeSellUiVisible(plan)
+                // Sell prerequisites: plan opt-in + master switch + credentials + exchange capability.
+                loadedPlan = plan
+                _sellPrereq.value = computeSellPrereq(plan)
 
                 // Check how many OTHER plans share the same connection (for import warning)
                 val totalPlansOnConnection = dcaPlanDao.countPlansByConnection(planEntity.connectionId)
@@ -242,23 +294,29 @@ class PlanDetailsViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Sell UI is shown only when plan opted in, global trading is enabled, and the
-     * exchange implementation actually supports limit sells.
-     */
-    private suspend fun computeSellUiVisible(plan: DcaPlan): Boolean {
-        if (!plan.allowSells) return false
-        if (!userPreferences.isTradingEnabled()) return false
+    private suspend fun computeSellPrereq(plan: DcaPlan): SellPrereq {
+        val trading = userPreferences.isTradingEnabled()
         return try {
             val credentials = credentialsStore.getCredentials(
                 plan.connectionId,
                 userPreferences.isSandboxMode()
-            ) ?: return false
-            exchangeApiFactory.create(credentials).supportsLimitSell
+            )
+            if (credentials == null) {
+                SellPrereq(plan.allowSells, trading, hasCredentials = false, supportsLimitSell = false)
+            } else {
+                SellPrereq(plan.allowSells, trading, true, exchangeApiFactory.create(credentials).supportsLimitSell)
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to check limit-sell support: ${e.message}")
-            false
+            SellPrereq(plan.allowSells, trading, hasCredentials = true, supportsLimitSell = false)
         }
+    }
+
+    /** Turns on the global trading switch (action of the "trading disabled" sell dialog). */
+    fun enableTrading() {
+        userPreferences.setTradingEnabled(true)
+        val plan = loadedPlan ?: return
+        viewModelScope.launch { _sellPrereq.value = computeSellPrereq(plan) }
     }
 
     /**
@@ -374,11 +432,75 @@ class PlanDetailsViewModel @Inject constructor(
         }
     }
 
-    /** One extra purchase right now (same path as the dashboard "Run now" for one plan). */
-    fun buyNow() {
+    /** Computes the 24h check and opens the "Buy now" dialog (plain or over-limit variant). */
+    fun requestBuyNow() {
         val plan = _uiState.value.plan ?: return
-        if (!plan.isEnabled) return
-        DcaWorker.runPlan(context, plan.id)
+        if (!plan.isEnabled || !plan.canBuy()) return
+        viewModelScope.launch {
+            val check = checkManualBuyAllowance(plan.id)
+            _uiState.update { it.copy(buyNowConfirm = check) }
+        }
+    }
+
+    /**
+     * Adds ([transactionId] null) or updates a manual entry. [onDone] gets null on success or a
+     * user-readable error message.
+     */
+    fun saveManualEntry(
+        transactionId: Long?,
+        values: ManualEntryValues,
+        acquiredAtMillis: Long,
+        onDone: (String?) -> Unit
+    ) {
+        viewModelScope.launch {
+            val acquiredAt = Instant.ofEpochMilli(acquiredAtMillis)
+            val result = if (transactionId == null) {
+                addManualEntryUseCase(planId, values, acquiredAt).map { }
+            } else {
+                updateManualEntryUseCase(transactionId, values, acquiredAt).map { }
+            }
+            onDone(result.exceptionOrNull()?.let(::manualEntryErrorMessage))
+        }
+    }
+
+    fun deleteManualEntry(transactionId: Long) {
+        viewModelScope.launch {
+            deleteManualEntryUseCase(transactionId).exceptionOrNull()?.let {
+                Log.e(TAG, "Failed to delete manual entry $transactionId", it)
+                _snackbar.emit(context.getString(R.string.manual_entry_error_generic))
+            }
+        }
+    }
+
+    private fun manualEntryErrorMessage(error: Throwable): String {
+        val res = when ((error as? ManualEntryException)?.error) {
+            ManualEntryError.NotTwoValues -> R.string.manual_entry_error_not_two_values
+            ManualEntryError.NotPositive -> R.string.manual_entry_error_not_positive
+            ManualEntryError.FutureDate -> R.string.manual_entry_error_future_date
+            ManualEntryError.PlanNotFound -> R.string.manual_entry_error_plan_not_found
+            null -> R.string.manual_entry_error_generic
+        }
+        return context.getString(res)
+    }
+
+    fun dismissBuyNow() {
+        _uiState.update { it.copy(buyNowConfirm = null) }
+    }
+
+    /**
+     * One extra purchase right now. Above the safety limit the user has just confirmed, so a
+     * fresh one-shot token lets exactly this buy through the worker's circuit breaker.
+     */
+    fun confirmBuyNow() {
+        val plan = _uiState.value.plan ?: return
+        val check = _uiState.value.buyNowConfirm
+        _uiState.update { it.copy(buyNowConfirm = null) }
+        if (!plan.isEnabled || !plan.canBuy()) return
+        if (check?.needsConfirmation == true) {
+            DcaWorker.runPlan(context, plan.id, confirmToken = UUID.randomUUID().toString())
+        } else {
+            DcaWorker.runPlan(context, plan.id)
+        }
         _snackbar.tryEmit(context.getString(R.string.dashboard_dca_triggered))
     }
 
@@ -419,11 +541,12 @@ class PlanDetailsViewModel @Inject constructor(
         val plan = _uiState.value.plan ?: return
         viewModelScope.launch {
             val lastPurchase = importTradeHistoryUseCase.lastPurchaseAt(plan.id)
+            val range = defaultImportRange(transactionDao.getTransactionsByPlanSync(plan.id))
             _uiState.update {
                 it.copy(
                     showImportDialog = true,
                     importLastPurchaseMillis = lastPurchase?.toEpochMilli(),
-                    importRange = if (lastPurchase != null) ImportRange.SinceLastPurchase else ImportRange.AllHistory
+                    importRange = range
                 )
             }
         }

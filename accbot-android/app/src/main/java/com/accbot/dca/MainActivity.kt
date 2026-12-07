@@ -489,6 +489,9 @@ fun AccBotApp(
                 },
                 onNavigateToTransactionDetails = { transactionId ->
                     navController.navigate(Screen.TransactionDetails.createRoute(transactionId))
+                },
+                onNavigateToConnection = { connectionId ->
+                    navController.navigate(Screen.ExchangeDetail.createRoute(connectionId))
                 }
             )
         }

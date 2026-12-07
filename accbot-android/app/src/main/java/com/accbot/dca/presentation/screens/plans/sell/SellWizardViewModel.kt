@@ -244,16 +244,12 @@ class SellWizardViewModel internal constructor(
                 val p = priceInput.toBigDecimalOrNull() ?: return null
                 if (a <= BigDecimal.ZERO || p <= BigDecimal.ZERO) return null
                 val proceeds = (a * p).setScale(2, RoundingMode.HALF_UP)
-                val feeAmount = (proceeds * feeRate).setScale(2, RoundingMode.HALF_UP)
-                val netProceeds = (proceeds - feeAmount).setScale(2, RoundingMode.HALF_UP)
+                val netProceeds = SellProfit.net(a, p, feeRate)
+                val feeAmount = (proceeds - netProceeds).setScale(2, RoundingMode.HALF_UP)
                 val avg = avgBuyPrice
                 val costBasis = avg?.let { a * it }
-                val netProfit = costBasis?.let { (netProceeds - it).setScale(2, RoundingMode.HALF_UP) }
-                val netProfitPct = if (costBasis != null && netProfit != null && costBasis > BigDecimal.ZERO) {
-                    netProfit.divide(costBasis, 4, RoundingMode.HALF_UP)
-                        .multiply(BigDecimal(100))
-                        .setScale(1, RoundingMode.HALF_UP)
-                } else null
+                val netProfit = SellProfit.profit(a, netProceeds, avg)
+                val netProfitPct = SellProfit.profitPct(a, netProfit, avg)
                 val amountPct = if (availableToSell > BigDecimal.ZERO) {
                     a.divide(availableToSell, 4, RoundingMode.HALF_UP)
                         .multiply(BigDecimal(100))

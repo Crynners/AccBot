@@ -3,6 +3,7 @@
     <!-- Exclude sensitive data from backup -->
     <exclude domain="sharedpref" path="accbot_credentials.xml"/>
     <exclude domain="sharedpref" path="accbot_shared_plan_keys.xml"/>
+    <exclude domain="sharedpref" path="accbot_manual_buy_tokens.xml"/>
     <exclude domain="file" path="shared_plans/"/>
     <exclude domain="sharedpref" path="__androidx_security_crypto_encrypted_prefs__.xml"/>
     <exclude domain="database" path="accbot_prod.db"/>

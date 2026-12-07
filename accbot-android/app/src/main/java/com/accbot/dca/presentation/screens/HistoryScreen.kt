@@ -849,6 +849,14 @@ internal fun TransactionCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
+                if (transaction.isManualEntry) {
+                    Text(
+                        text = stringResource(R.string.transaction_manual_entry_badge),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
                 if (transaction.status == TransactionStatus.FAILED && transaction.errorMessage != null) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(

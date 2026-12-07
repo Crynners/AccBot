@@ -249,6 +249,8 @@
     <string name="backup_include_credentials">Přístupové údaje k burzám</string>
     <string name="backup_include_credentials_hint">Vyžaduje šifrování</string>
     <string name="backup_include_transactions">Transakce</string>
+    <string name="backup_include_manual_entries">Ruční záznamy (%1$d)</string>
+    <string name="backup_include_manual_entries_hint">Počáteční stavy zadané ručně. Z burzy je znovu načíst nejde.</string>
     <string name="backup_include_notifications">Oznámení</string>
     <string name="backup_include_withdrawals">Výběry</string>
     <string name="backup_encryption_password">Heslo</string>
@@ -396,6 +398,9 @@
     <string name="add_plan_auto_withdrawal_desc">Automaticky odeslat do vaší peněženky</string>
     <string name="add_plan_wallet_address">Adresa %1$s peněženky</string>
     <string name="add_plan_create">Vytvořit DCA plán</string>
+    <string name="add_plan_title_sell_only">Vytvořit plán pro prodej</string>
+    <string name="add_plan_create_sell_only">Vytvořit plán pro prodej</string>
+    <string name="manual_entry_date_required_hint">Vyberte datum nabytí.</string>
     <string name="add_plan_monthly_estimate">Měsíční odhad</string>
     <string name="add_plan_monthly_approx">~%1$s %2$s/měsíc</string>
     <string name="add_plan_monthly_range">%1$s – %2$s %3$s/měsíc</string>
@@ -438,6 +443,14 @@
     <string name="plan_details_delete_transactions_hint">Zadejte %1$d pro potvrzení</string>
     <string name="plan_details_delete_transactions_button">Smazat uzavřené transakce</string>
     <string name="plan_details_delete_transactions_success">%1$d transakcí smazáno</string>
+    <string name="plan_details_delete_transactions_manual_kept">Ruční záznamy zůstanou zachované.</string>
+    <string name="pnl_card_title">P&amp;L</string>
+    <string name="pnl_card_held">Drženo:</string>
+    <string name="pnl_card_avg_buy">Prům. nákupní cena:</string>
+    <string name="pnl_card_realized">Realizovaný:</string>
+    <string name="pnl_card_unrealized">Nerealizovaný:</string>
+    <string name="pnl_card_net">Celkem:</string>
+    <string name="pnl_card_target">Cíl: %1$s %2$s (%3$d%%)</string>
     <string name="plan_details_delete_blocked_title">Nelze smazat plán</string>
     <string name="plan_details_delete_blocked_text">Před smazáním plánu vyřešte čekající příkazy a příkazy ke kontrole.</string>
 
@@ -741,6 +754,7 @@
     <string name="exchange_connection_open_orders">Před odebráním připojení vyřešte jeho čekající příkazy.</string>
     <string name="transaction_purchase_order_unverified">ID příkazu se nepodařilo ověřit. Zkontrolujte, že jde o nákup tohoto páru z té doby.</string>
     <string name="notification_runaway_disabled">Plán pozastaven: zjištěno neobvykle mnoho nákupů. Zkontrolujte účet a po vyřešení plán znovu zapněte.</string>
+    <string name="notification_manual_buy_skipped">Nákup přeskočen: tento plán za posledních 24 hodin nakoupil neobvykle často. Pokud chcete přesto koupit, použijte Koupit teď a potvrďte to.</string>
     <string name="notification_low_balance_title">Nízký zůstatek na %1$s</string>
     <string name="notification_low_balance_text">%1$s %2$s zbývá pro DCA</string>
     <string name="notification_low_balance_less_1_day">&lt; 1 den</string>
@@ -1120,7 +1134,7 @@
     <string name="sell_wizard_limit_price">Limitní cena</string>
     <string name="sell_wizard_chip_spot">Tržní</string>
     <string name="sell_wizard_summary">Souhrn</string>
-    <string name="sell_wizard_proceeds">Získáte:</string>
+    <string name="sell_wizard_proceeds">Hodnota prodeje</string>
     <string name="sell_wizard_instant_fill_warning">Prodej proběhne okamžitě. Limitní cena je pod aktuální tržní cenou (%1$s %2$s), takže se příkaz vyplní hned za nejlepší nabídku na burze, obvykle kousek pod tržní cenou. Není to chyba.</string>
     <string name="sell_wizard_far_from_market_warning">Cena je vysoko nad trhem - prodej se nemusí vyplnit dlouho.</string>
     <string name="sell_wizard_proceed">Pokračovat</string>
@@ -1131,20 +1145,23 @@
     <string name="sell_wizard_confirm_side_sell">PRODEJ</string>
     <string name="sell_wizard_confirm_amount">Množství:</string>
     <string name="sell_wizard_confirm_limit_price">Limitní cena:</string>
-    <string name="sell_wizard_confirm_proceeds">Získáte:</string>
+    <string name="sell_wizard_confirm_proceeds">Výnos (po poplatcích):</string>
     <string name="sell_wizard_confirm_warning">Tato akce odešle příkaz na %1$s a nelze ji vrátit. Příkaz lze poté zrušit, dokud není částečně nebo celý vyplněn.</string>
     <string name="sell_wizard_back">Zpět</string>
     <string name="sell_wizard_submit">Odeslat</string>
     <string name="sell_wizard_timeout_title">Nelze ověřit stav příkazu</string>
     <string name="sell_wizard_timeout_text">Spojení s burzou selhalo nebo vypršelo. Příkaz mohl být odeslán, ale nelze to potvrdit. Zkontrolujte otevřené příkazy na webu burzy a případnou duplicitu zrušte.</string>
-    <string name="sell_wizard_avg_buy_helper_auto">Spočítáno z plánu</string>
+    <string name="sell_wizard_avg_buy_helper_auto">Průměr z %1$s %2$s, které vám zbývají po dřívějších prodejích</string>
     <string name="sell_wizard_avg_buy_helper_manual">Zadáno ručně</string>
     <string name="sell_wizard_avg_buy_helper_required">Zatím žádné nákupy (nebo vše prodáno) - zadejte ručně</string>
     <string name="sell_wizard_avg_buy_reset">Spočítat z plánu</string>
-    <string name="sell_wizard_net_fiat">Čistý výnos (po poplatcích)</string>
+    <string name="sell_wizard_summary_net_proceeds">Výnos (po poplatcích)</string>
+    <string name="sell_wizard_avg_buy_info_title">Jak se počítá průměrná nákupní cena</string>
+    <string name="sell_wizard_avg_buy_info_text">Průměr se počítá z nákupů a ručních záznamů tohoto plánu, vážený množstvím.\n\nKaždý dřívější prodej (i otevřený limitní příkaz) ubere nejlevnější nákupy, které proběhly před ním. Průměr proto platí jen pro krypto, které vám zbývá, a po prodeji obvykle vzroste.\n\nPoplatky za nákupy v průměru nejsou.\n\nZisk = výnos po poplatcích - prodávané množství × průměrná nákupní cena.\n\nPokud chcete počítat jinak, zadejte do pole vlastní hodnotu.</string>
+    <string name="sell_wizard_net_fiat">Výnos (po poplatcích)</string>
     <string name="sell_wizard_net_preset_label">Zisk z této transakce:</string>
     <string name="sell_wizard_summary_fee">Odhadovaný poplatek</string>
-    <string name="sell_wizard_summary_net_profit">Čistý zisk (po poplatcích)</string>
+    <string name="sell_wizard_summary_net_profit">Zisk (po poplatcích)</string>
     <string name="sell_wizard_summary_remaining_after">Po tomto prodeji</string>
     <string name="sell_wizard_summary_target_progress">Postup k cíli plánu</string>
     <string name="sell_wizard_loss_below_buy">Prodáváte pod nákupní cenou: ztráta %1$s %2$s</string>
@@ -1158,7 +1175,10 @@
     <string name="sell_wizard_ladder_range_profit">Zisk %</string>
     <string name="sell_wizard_ladder_amount_equal_crypto">Stejné množství</string>
     <string name="sell_wizard_ladder_amount_equal_fiat">Stejný výnos</string>
-    <string name="sell_wizard_ladder_preview_total">Celkem při plném vyplnění</string>
+    <string name="sell_wizard_ladder_total_with_profit">Při plném vyplnění: výnos %1$s %3$s · zisk %2$s %3$s (%4$s) po poplatcích</string>
+    <string name="sell_wizard_net_profit_line">= zisk %1$s %2$s (%3$s)</string>
+    <string name="sell_wizard_confirm_profit">Zisk (po poplatcích):</string>
+    <string name="sell_wizard_ladder_preview_total">Výnos při plném vyplnění</string>
     <string name="sell_wizard_ladder_outcome_all">Vytvořeno všech %1$d příkazů</string>
     <string name="sell_wizard_ladder_outcome_partial">Vytvořeno %1$d z %2$d příkazů. Zastaveno: %3$s</string>
     <string name="sell_wizard_ladder_dialog_title">Výsledek</string>
@@ -1185,8 +1205,8 @@
     <string name="sell_wizard_ladder_error_to_must_exceed_from">Do musí být větší než Od (oba kladné)</string>
     <string name="sell_wizard_ladder_error_insufficient">Tolik nemáte k dispozici</string>
     <string name="sell_wizard_ladder_error_below_min">Hodnota nejmenšího příkazu (%1$s %2$s) je pod minimem %3$s %2$s</string>
-    <string name="sell_wizard_ladder_error_net_unreachable_max">Cílový čistý výnos nelze v režimu stejného výnosu dosáhnout (musí být pod %1$s %2$s pro zvolenou počáteční cenu a počet příkazů)</string>
-    <string name="sell_wizard_ladder_error_net_unreachable_min">Cílový čistý výnos musí být vyšší než %1$s %2$s</string>
+    <string name="sell_wizard_ladder_error_net_unreachable_max">Cílový výnos nelze v režimu stejného výnosu dosáhnout (musí být pod %1$s %2$s pro zvolenou počáteční cenu a počet příkazů)</string>
+    <string name="sell_wizard_ladder_error_net_unreachable_min">Cílový výnos musí být vyšší než %1$s %2$s</string>
     <string name="sell_wizard_ladder_error_invalid_order">Jeden nebo více příkazů série má neplatné množství nebo cenu</string>
     <string name="sell_validation_sells_disabled">Prodeje jsou pro tento plán vypnuté</string>
     <string name="sell_wizard_ladder_instant_fill_warning">Příkazy na nebo pod tržní cenou (%2$s %3$s): %1$d. Vyplní se okamžitě.</string>
@@ -1327,13 +1347,50 @@
 
     <!-- Sell wizard advanced section -->
     <string name="sell_wizard_advanced">Pokročilé</string>
-    <string name="sell_wizard_advanced_hint">Rozdělení na více příkazů, vlastní průměrná nákupní cena, cílový čistý výnos</string>
+    <string name="sell_wizard_advanced_hint">Rozdělení na více příkazů, vlastní průměrná nákupní cena, cílový výnos</string>
 
     <!-- Plan details action bar -->
     <string name="plan_details_pause">Pozastavit</string>
     <string name="plan_details_resume">Spustit</string>
     <string name="plan_details_buy_now">Koupit teď</string>
     <string name="plan_details_sell">Prodat</string>
+    <string name="buy_now_over_limit_title">Koupit znovu?</string>
+    <string name="buy_now_over_limit_message">Za posledních 24 hodin už tento plán nakoupil %1$d×, celkem za %2$s %3$s. Opravdu koupit znovu?</string>
+    <string name="buy_now_over_limit_confirm">Přesto koupit</string>
+    <string name="run_now_over_limit_intro">Tyto plány už za posledních 24 hodin nakupovaly hodně:</string>
+    <string name="run_now_over_limit_item">%1$s: %2$d×, celkem za %3$s %4$s</string>
     <string name="plan_details_buy_now_title">Koupit teď?</string>
     <string name="plan_details_buy_now_message">AccBot hned odešle na %3$s nákup %2$s za %1$s. Další nákup se pak naplánuje podle frekvence plánu.</string>
+    <string name="transaction_manual_entry_badge">Ruční záznam</string>
+    <string name="plan_type_sell_only_badge">Jen prodej</string>
+    <string name="dashboard_sell_only_held">Drženo: %1$s %2$s</string>
+    <string name="manual_entries_title">Ruční záznamy</string>
+    <string name="manual_entry_add">Přidat ruční záznam</string>
+    <string name="manual_entry_edit">Upravit ruční záznam</string>
+    <string name="manual_entry_hint">Vyplňte libovolné dvě hodnoty z ceny, množství a zaplacené částky. Třetí se dopočítá.</string>
+    <string name="manual_entry_price">Cena za 1 %1$s</string>
+    <string name="manual_entry_amount">Množství %1$s</string>
+    <string name="manual_entry_paid">Zaplaceno %1$s</string>
+    <string name="manual_entry_date">Datum nabytí</string>
+    <string name="manual_entry_computed_hint">Dopočítáno. Pro změnu vymažte jiné pole.</string>
+    <string name="manual_entry_row_detail">%1$s %2$s za %3$s %4$s</string>
+    <string name="manual_entry_delete_title">Smazat ruční záznam?</string>
+    <string name="manual_entry_delete_message">Záznam zmizí z historie plánu i ze statistik.</string>
+    <string name="manual_entry_error_not_two_values">Vyplňte přesně dvě ze tří hodnot.</string>
+    <string name="manual_entry_error_not_positive">Všechny hodnoty musí být větší než nula.</string>
+    <string name="manual_entry_error_future_date">Datum nesmí být v budoucnosti.</string>
+    <string name="manual_entry_error_plan_not_found">Plán už neexistuje.</string>
+    <string name="manual_entry_error_generic">Ruční záznam se nepodařilo uložit.</string>
+    <string name="plan_type_dca">DCA plán</string>
+    <string name="plan_type_sell_only">Jen prodej</string>
+    <string name="plan_type_sell_only_hint">Pro krypto, které už na tomto účtu máte. AccBot s tímto plánem nikdy nenakupuje.</string>
+    <string name="plan_opening_position_title">Počáteční stav</string>
+    <string name="sell_unavailable_title">Prodej není dostupný</string>
+    <string name="sell_unavailable_no_holdings">Tento plán nedrží žádné %1$s. Přidejte ruční záznam s tím, co na tomto účtu máte.</string>
+    <string name="sell_unavailable_trading_disabled">Prodeje jsou v aplikaci vypnuté. Pro zadávání prodejních příkazů je zapněte.</string>
+    <string name="sell_unavailable_missing_credentials">Připojení burzy tohoto plánu nemá API klíče. Otevřete připojení a doplňte je.</string>
+    <string name="sell_unavailable_exchange_unsupported">Tato burza nepodporuje zadávání limitních prodejních příkazů z AccBotu.</string>
+    <string name="sell_unavailable_action_add_entry">Přidat ruční záznam</string>
+    <string name="sell_unavailable_action_enable">Zapnout prodeje</string>
+    <string name="sell_unavailable_action_open_connection">Otevřít připojení</string>
 </resources>

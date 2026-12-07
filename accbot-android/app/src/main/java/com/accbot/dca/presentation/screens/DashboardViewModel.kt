@@ -14,6 +14,9 @@ import com.accbot.dca.data.local.TransactionDao
 import com.accbot.dca.data.local.UserPreferences
 import com.accbot.dca.data.local.WithdrawalThresholdDao
 import com.accbot.dca.data.local.toDomain
+import com.accbot.dca.domain.model.canBuy
+import com.accbot.dca.domain.model.PlanType
+import com.accbot.dca.domain.model.TransactionSide
 import com.accbot.dca.domain.model.Transaction
 import com.accbot.dca.data.remote.CryptoData
 import com.accbot.dca.data.remote.FearGreedData
@@ -22,6 +25,8 @@ import com.accbot.dca.domain.model.DcaPlan
 import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.StrategyMultiplierResult
 import com.accbot.dca.domain.usecase.CalculateStrategyMultiplierUseCase
+import com.accbot.dca.domain.usecase.CheckManualBuyAllowanceUseCase
+import com.accbot.dca.domain.usecase.ManualBuyCheck
 import com.accbot.dca.domain.usecase.RefreshSharedPlansUseCase
 import com.accbot.dca.domain.share.SharedPlan
 import com.accbot.dca.data.local.SharedPlanStore
@@ -73,6 +78,8 @@ data class DcaPlanWithBalance(
     val isOverWithdrawalThreshold: Boolean = false,
     val exchangeCryptoBalance: BigDecimal? = null,
     val accumulatedCrypto: BigDecimal? = null,
+    /** Crypto held by a SELL_ONLY plan (filled BUYs minus filled SELLs); null for other plans. */
+    val heldCrypto: BigDecimal? = null,
     val strategyMultiplier: StrategyMultiplierResult? = null,
     /** Connection name for display (empty if the connection has no custom name). */
     val connectionName: String = ""
@@ -122,6 +129,8 @@ data class DashboardUiState(
     val isSandboxMode: Boolean = false,
     val runNowTriggered: Boolean = false,
     val showRunNowSheet: Boolean = false,
+    /** Plans above the 24h safety limit awaiting one summary confirmation: (plan label, check). */
+    val runNowConfirm: List<Pair<String, ManualBuyCheck>> = emptyList(),
     val fearGreedData: FearGreedData? = null,
     val athDataByCrypto: Map<String, CryptoData> = emptyMap(),
     val isMarketDataLoading: Boolean = false,
@@ -164,7 +173,8 @@ class DashboardViewModel @Inject constructor(
     private val exchangeConnectionDao: ExchangeConnectionDao,
     private val calculateStrategyMultiplier: CalculateStrategyMultiplierUseCase,
     private val refreshSharedPlans: RefreshSharedPlansUseCase,
-    private val sharedPlanStore: SharedPlanStore
+    private val sharedPlanStore: SharedPlanStore,
+    private val checkManualBuyAllowance: CheckManualBuyAllowanceUseCase
 ) : AndroidViewModel(application) {
 
     companion object {
@@ -389,9 +399,13 @@ class DashboardViewModel @Inject constructor(
                             BigDecimal(transactionDao.getAccumulatedCryptoByPlan(plan.id))
                         } catch (_: Exception) { null }
                     } else null
+                    val held = if (plan.planType == PlanType.SELL_ONLY) {
+                        try { heldCryptoOf(plan.id) } catch (_: Exception) { null }
+                    } else null
                     DcaPlanWithBalance(
                         plan = plan,
                         accumulatedCrypto = accumulated,
+                        heldCrypto = held,
                         connectionName = connectionNames[plan.connectionId] ?: ""
                     )
                 }
@@ -416,7 +430,7 @@ class DashboardViewModel @Inject constructor(
 
                 // Check missed purchases from plans
                 val missedPurchases = planEntities
-                    .filter { it.missedPurchaseCount > 0 }
+                    .filter { it.missedPurchaseCount > 0 && it.canBuy() }
                     .map {
                         MissedPurchaseInfo(
                             planId = it.id,
@@ -532,19 +546,26 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    private suspend fun heldCryptoOf(planId: Long): BigDecimal {
+        val filled = transactionDao.getTransactionsByPlanSync(planId).filter { it.status.hasFilledPortion }
+        return filled.filter { it.side == TransactionSide.BUY }.fold(BigDecimal.ZERO) { acc, tx -> acc + tx.cryptoAmount } -
+            filled.filter { it.side == TransactionSide.SELL }.fold(BigDecimal.ZERO) { acc, tx -> acc + tx.cryptoAmount }
+    }
+
     private suspend fun fetchBalancesForPlans(plans: List<DcaPlan>, isSandbox: Boolean) {
         val enabledPlans = plans.filter { it.isEnabled }
         if (enabledPlans.isEmpty()) return
 
         val thresholdDays = userPreferences.getLowBalanceThresholdDays()
         val existingAccumulated = _uiState.value.activePlans.associate { it.plan.id to it.accumulatedCrypto }
+        val existingHeld = _uiState.value.activePlans.associate { it.plan.id to it.heldCrypto }
 
         // Group by connection+fiat to avoid duplicate API calls. Each connection (envelope)
         // has independent balances even if two connections target the same exchange.
         val balanceCache = mutableMapOf<String, BigDecimal?>()
 
         val plansWithBalance = plans.map { plan ->
-            if (!plan.isEnabled) return@map DcaPlanWithBalance(plan = plan, accumulatedCrypto = existingAccumulated[plan.id])
+            if (!plan.isEnabled) return@map DcaPlanWithBalance(plan = plan, accumulatedCrypto = existingAccumulated[plan.id], heldCrypto = existingHeld[plan.id])
 
             val balanceKey = "${plan.connectionId}_${plan.fiat}"
             val balance = balanceCache.getOrPut(balanceKey) {
@@ -611,14 +632,16 @@ class DashboardViewModel @Inject constructor(
                     isLowBalance = remainingDaysVal < thresholdDays,
                     isOverWithdrawalThreshold = isOverThreshold,
                     exchangeCryptoBalance = exchangeCryptoBalance,
-                    accumulatedCrypto = existingAccumulated[plan.id]
+                    accumulatedCrypto = existingAccumulated[plan.id],
+                    heldCrypto = existingHeld[plan.id]
                 )
             } else {
                 DcaPlanWithBalance(
                     plan = plan,
                     isOverWithdrawalThreshold = isOverThreshold,
                     exchangeCryptoBalance = exchangeCryptoBalance,
-                    accumulatedCrypto = existingAccumulated[plan.id]
+                    accumulatedCrypto = existingAccumulated[plan.id],
+                    heldCrypto = existingHeld[plan.id]
                 )
             }
         }
@@ -825,16 +848,68 @@ class DashboardViewModel @Inject constructor(
         _uiState.update { it.copy(showRunNowSheet = false) }
     }
 
+    /** Selection waiting for the over-limit confirmation, and which of it needs a token. */
+    private var pendingRunPlanIds: List<Long> = emptyList()
+    private var pendingOverLimitIds: Set<Long> = emptySet()
+
     fun runSelectedPlans(planIds: List<Long>) {
         hideRunNowSheet()
         if (planIds.isEmpty()) return
+        viewModelScope.launch {
+            val planIds = planIds.filter { id ->
+                _uiState.value.activePlans.firstOrNull { it.plan.id == id }?.plan?.canBuy() != false
+            }
+            if (planIds.isEmpty()) return@launch
+            val checks = planIds.associateWith { checkManualBuyAllowance(it) }
+            val over = checks.filterValues { it.needsConfirmation }
+            if (over.isEmpty()) {
+                dispatchRun(planIds, emptySet())
+                return@launch
+            }
+            val plansById = _uiState.value.activePlans.associateBy { it.plan.id }
+            pendingRunPlanIds = planIds
+            pendingOverLimitIds = over.keys
+            _uiState.update {
+                it.copy(
+                    runNowConfirm = over.map { (id, check) ->
+                        val plan = plansById[id]?.plan
+                        val label = plan?.name?.takeIf { n -> n.isNotBlank() }
+                            ?: plan?.let { p -> "${p.crypto}/${p.fiat}" }
+                            ?: id.toString()
+                        label to check
+                    }
+                )
+            }
+        }
+    }
+
+    fun confirmRunSelected() {
+        val ids = pendingRunPlanIds
+        val over = pendingOverLimitIds
+        pendingRunPlanIds = emptyList()
+        pendingOverLimitIds = emptySet()
+        _uiState.update { it.copy(runNowConfirm = emptyList()) }
+        if (ids.isNotEmpty()) dispatchRun(ids, over)
+    }
+
+    fun dismissRunSelectedConfirm() {
+        pendingRunPlanIds = emptyList()
+        pendingOverLimitIds = emptySet()
+        _uiState.update { it.copy(runNowConfirm = emptyList()) }
+    }
+
+    /** Plans in [overLimitIds] were confirmed by the user and get a one-shot token each. */
+    private fun dispatchRun(planIds: List<Long>, overLimitIds: Set<Long>) {
         val allEnabled = _uiState.value.activePlans
-            .filter { it.plan.isEnabled }
+            .filter { it.plan.isEnabled && it.plan.canBuy() }
             .map { it.plan.id }
-        if (planIds.toSet() == allEnabled.toSet()) {
+        if (overLimitIds.isEmpty() && planIds.toSet() == allEnabled.toSet()) {
             DcaWorker.runNow(application)
         } else {
-            planIds.forEach { DcaWorker.runPlan(application, it) }
+            planIds.forEach {
+                val token = if (it in overLimitIds) java.util.UUID.randomUUID().toString() else null
+                DcaWorker.runPlan(application, it, confirmToken = token)
+            }
         }
         _uiState.update { it.copy(runNowTriggered = true) }
     }

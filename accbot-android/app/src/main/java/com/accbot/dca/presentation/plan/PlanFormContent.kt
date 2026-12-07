@@ -21,6 +21,10 @@ import com.accbot.dca.R
 import com.accbot.dca.domain.model.DcaFrequency
 import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.Exchange
+import com.accbot.dca.domain.model.PlanType
+import com.accbot.dca.presentation.components.ManualEntryFields
+import com.accbot.dca.presentation.components.AmountVisualTransformation
+import com.accbot.dca.presentation.components.normalizeDecimalInput
 import com.accbot.dca.presentation.components.AmountInputWithPresets
 import com.accbot.dca.presentation.components.ChipGroup
 import com.accbot.dca.presentation.components.FrequencyDropdown
@@ -60,17 +64,51 @@ fun PlanFormContent(
     showCryptoFiatSelection: Boolean = true,
     showNameField: Boolean = true,
     errorMessage: String? = null,
-    // Sell extension (Task 21/22) - gated by the hosting screen's global trading flag.
-    // When [showSellSection] is false the section is hidden entirely; when true it
+    // Sell extension: the section is always shown; saving a plan with sells allowed turns on global trading.
+    // When [showSellSection] is false the section is hidden; otherwise it
     // renders the allow-sells switch and (when allowed) the profit-target field.
-    showSellSection: Boolean = false,
+    showSellSection: Boolean = true,
     onAllowSellsChanged: (Boolean) -> Unit = {},
-    onTargetProfitAmountChanged: (String) -> Unit = {}
+    onTargetProfitAmountChanged: (String) -> Unit = {},
+    // Plan type selector (Add Plan only; the type is fixed after creation).
+    onPlanTypeSelected: ((PlanType) -> Unit)? = null,
+    // Opening position inputs of a SELL_ONLY plan (Add Plan only).
+    showOpeningPosition: Boolean = false,
+    onManualPriceChanged: (String) -> Unit = {},
+    onManualCryptoChanged: (String) -> Unit = {},
+    onManualFiatChanged: (String) -> Unit = {},
+    onManualDateChanged: (Long) -> Unit = {}
 ) {
+    val sellOnly = state.planType == PlanType.SELL_ONLY
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
+        if (onPlanTypeSelected != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    val types = listOf(
+                        PlanType.DCA to stringResource(R.string.plan_type_dca),
+                        PlanType.SELL_ONLY to stringResource(R.string.plan_type_sell_only)
+                    )
+                    types.forEachIndexed { index, (type, label) ->
+                        SegmentedButton(
+                            selected = state.planType == type,
+                            onClick = { onPlanTypeSelected(type) },
+                            shape = SegmentedButtonDefaults.itemShape(index, types.size)
+                        ) { Text(label) }
+                    }
+                }
+                if (sellOnly) {
+                    Text(
+                        text = stringResource(R.string.plan_type_sell_only_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
         // Optional plan name
         if (showNameField) {
             Column {
@@ -109,150 +147,168 @@ fun PlanFormContent(
             }
         }
 
-        // Amount input
-        Column {
-            SectionTitle(stringResource(R.string.add_plan_amount_per_purchase))
-            AmountInputWithPresets(
-                amount = state.amount,
-                onAmountChange = onAmountChanged,
-                fiat = state.selectedFiat,
-                minOrderSize = state.minOrderSize,
-                amountBelowMinimum = state.amountBelowMinimum
-            )
-            if (exchange == Exchange.BINANCE) {
-                val stepSize = Exchange.binanceLotStepSize[state.selectedCrypto]
-                if (stepSize != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
+        if (!sellOnly) {
+            // Amount input
+            Column {
+                SectionTitle(stringResource(R.string.add_plan_amount_per_purchase))
+                AmountInputWithPresets(
+                    amount = state.amount,
+                    onAmountChange = onAmountChanged,
+                    fiat = state.selectedFiat,
+                    minOrderSize = state.minOrderSize,
+                    amountBelowMinimum = state.amountBelowMinimum
+                )
+                if (exchange == Exchange.BINANCE) {
+                    val stepSize = Exchange.binanceLotStepSize[state.selectedCrypto]
+                    if (stepSize != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.binance_lot_size_note, state.selectedCrypto, stepSize),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Frequency selection
+            Column {
+                SectionTitle(stringResource(R.string.add_plan_purchase_frequency))
+                FrequencyDropdown(
+                    selectedFrequency = state.selectedFrequency,
+                    onFrequencySelected = onFrequencySelected
+                )
+
+                if (state.selectedFrequency == DcaFrequency.CUSTOM) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    ScheduleBuilder(
+                        cronExpression = state.cronExpression,
+                        cronDescription = state.cronDescription,
+                        cronError = state.cronError,
+                        onCronExpressionChange = onCronExpressionChanged
+                    )
+                }
+            }
+
+            // Strategy selection
+            Column {
+                SectionTitle(stringResource(R.string.add_plan_dca_strategy))
+                StrategySelectionSection(
+                    selectedStrategy = state.selectedStrategy,
+                    onStrategySelected = onStrategySelected
+                )
+            }
+
+            // Monthly cost estimate
+            if (state.monthlyCostEstimate != null && state.amount.toBigDecimalOrNull() != null) {
+                MonthlyCostEstimateCard(
+                    estimate = state.monthlyCostEstimate,
+                    fiat = state.selectedFiat,
+                    isClassic = state.selectedStrategy is DcaStrategy.Classic
+                )
+            }
+
+            // Auto-withdrawal toggle
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Switch) { onWithdrawalEnabledChanged(!state.withdrawalEnabled) }
+                        .semantics(mergeDescendants = true) { role = Role.Switch },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.add_plan_auto_withdrawal), fontWeight = FontWeight.SemiBold)
                         Text(
-                            text = stringResource(R.string.binance_lot_size_note, state.selectedCrypto, stepSize),
+                            stringResource(R.string.add_plan_auto_withdrawal_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                }
-            }
-        }
-
-        // Frequency selection
-        Column {
-            SectionTitle(stringResource(R.string.add_plan_purchase_frequency))
-            FrequencyDropdown(
-                selectedFrequency = state.selectedFrequency,
-                onFrequencySelected = onFrequencySelected
-            )
-
-            if (state.selectedFrequency == DcaFrequency.CUSTOM) {
-                Spacer(modifier = Modifier.height(12.dp))
-                ScheduleBuilder(
-                    cronExpression = state.cronExpression,
-                    cronDescription = state.cronDescription,
-                    cronError = state.cronError,
-                    onCronExpressionChange = onCronExpressionChanged
-                )
-            }
-        }
-
-        // Strategy selection
-        Column {
-            SectionTitle(stringResource(R.string.add_plan_dca_strategy))
-            StrategySelectionSection(
-                selectedStrategy = state.selectedStrategy,
-                onStrategySelected = onStrategySelected
-            )
-        }
-
-        // Monthly cost estimate
-        if (state.monthlyCostEstimate != null && state.amount.toBigDecimalOrNull() != null) {
-            MonthlyCostEstimateCard(
-                estimate = state.monthlyCostEstimate,
-                fiat = state.selectedFiat,
-                isClassic = state.selectedStrategy is DcaStrategy.Classic
-            )
-        }
-
-        // Auto-withdrawal toggle
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(role = Role.Switch) { onWithdrawalEnabledChanged(!state.withdrawalEnabled) }
-                    .semantics(mergeDescendants = true) { role = Role.Switch },
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.add_plan_auto_withdrawal), fontWeight = FontWeight.SemiBold)
-                    Text(
-                        stringResource(R.string.add_plan_auto_withdrawal_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Switch(
+                        checked = state.withdrawalEnabled,
+                        onCheckedChange = null,
+                        modifier = Modifier.clearAndSetSemantics {}
                     )
                 }
-                Switch(
-                    checked = state.withdrawalEnabled,
-                    onCheckedChange = null,
-                    modifier = Modifier.clearAndSetSemantics {}
-                )
+
+                if (state.withdrawalEnabled) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = state.withdrawalAddress,
+                        onValueChange = onWithdrawalAddressChanged,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.add_plan_wallet_address, state.selectedCrypto)) },
+                        singleLine = true,
+                        isError = state.addressError != null,
+                        supportingText = if (state.addressError != null) {
+                            { Text(state.addressError, color = MaterialTheme.colorScheme.error) }
+                        } else null,
+                        trailingIcon = {
+                            QrScannerButton(
+                                onScanResult = onWithdrawalAddressChanged
+                            )
+                        }
+                    )
+                }
             }
 
-            if (state.withdrawalEnabled) {
-                Spacer(modifier = Modifier.height(12.dp))
+            // Target amount
+            Column {
+                SectionTitle(stringResource(R.string.plan_target_amount))
                 OutlinedTextField(
-                    value = state.withdrawalAddress,
-                    onValueChange = onWithdrawalAddressChanged,
+                    value = state.targetAmount,
+                    onValueChange = { onTargetAmountChanged(normalizeDecimalInput(it, state.targetAmount)) },
+                    visualTransformation = AmountVisualTransformation,
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.add_plan_wallet_address, state.selectedCrypto)) },
+                    label = { Text(stringResource(R.string.plan_target_amount)) },
+                    placeholder = { Text(stringResource(R.string.plan_target_amount_hint)) },
+                    suffix = { Text(state.selectedCrypto) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
-                    isError = state.addressError != null,
-                    supportingText = if (state.addressError != null) {
-                        { Text(state.addressError, color = MaterialTheme.colorScheme.error) }
-                    } else null,
-                    trailingIcon = {
-                        QrScannerButton(
-                            onScanResult = onWithdrawalAddressChanged
+                    supportingText = {
+                        Text(
+                            text = stringResource(R.string.plan_target_amount_description),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 )
             }
         }
 
-        // Target amount
-        Column {
-            SectionTitle(stringResource(R.string.plan_target_amount))
-            OutlinedTextField(
-                value = state.targetAmount,
-                onValueChange = onTargetAmountChanged,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.plan_target_amount)) },
-                placeholder = { Text(stringResource(R.string.plan_target_amount_hint)) },
-                suffix = { Text(state.selectedCrypto) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
-                supportingText = {
-                    Text(
-                        text = stringResource(R.string.plan_target_amount_description),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            )
+        if (sellOnly && showOpeningPosition) {
+            Column {
+                SectionTitle(stringResource(R.string.plan_opening_position_title))
+                ManualEntryFields(
+                    state = state.manualEntry,
+                    onPriceChange = onManualPriceChanged,
+                    onCryptoChange = onManualCryptoChanged,
+                    onFiatChange = onManualFiatChanged,
+                    onDateChange = onManualDateChanged,
+                    crypto = state.selectedCrypto,
+                    fiat = state.selectedFiat
+                )
+            }
         }
 
-        // Sell extension section (gated by global trading switch in Settings)
-        if (showSellSection) {
+        // Sell extension section (always visible)
+        if (showSellSection || sellOnly) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionTitle(stringResource(R.string.plan_form_sell_section_title))
 
-                Row(
+                if (!sellOnly) Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable(role = Role.Switch) { onAllowSellsChanged(!state.allowSells) }
@@ -272,10 +328,11 @@ fun PlanFormContent(
                     )
                 }
 
-                if (state.allowSells) {
+                if (state.allowSells || sellOnly) {
                     OutlinedTextField(
                         value = state.targetProfitAmount,
-                        onValueChange = onTargetProfitAmountChanged,
+                        onValueChange = { onTargetProfitAmountChanged(normalizeDecimalInput(it, state.targetProfitAmount)) },
+                        visualTransformation = AmountVisualTransformation,
                         modifier = Modifier.fillMaxWidth(),
                         label = {
                             Text(stringResource(R.string.plan_form_target_profit_label, state.selectedFiat))

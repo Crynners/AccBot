@@ -6,6 +6,32 @@ package com.accbot.dca.presentation.changelog
 object ChangelogData {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            versionCode = 29400,
+            version = "2.9.4",
+            titles = mapOf(
+                "cs" to "Plány jen pro prodej a zisk při prodeji",
+                "en" to "Sell-Only Plans & Profit When Selling",
+            ),
+            features = mapOf(
+                "cs" to listOf(
+                    "Nový plán jen pro prodej pro krypto, které už na účtu burzy máte. Počáteční stav zadáte jako libovolné dvě hodnoty z ceny, množství a zaplacené částky, třetí se dopočítá. S tímto plánem AccBot nikdy nenakupuje.",
+                    "Nákupy mimo AccBot můžete do libovolného plánu přidat jako ruční záznamy. Počítají se do průměrné nákupní ceny a statistik, jsou součástí zálohy a import přes API po nich začíná od jejich data.",
+                    "Koupit teď nad bezpečnostním limitem už nákup neodmítne. Ukáže, kolikrát a za kolik plán za posledních 24 hodin nakoupil, a požádá o potvrzení. Blokované zůstávají jen automatické nákupy.",
+                    "Pole pro částky zobrazují oddělovač tisíců a desetinnou čárku podle jazyka. Vložená čísla v obou formátech se přečtou správně.",
+                    "Průvodce prodejem ukazuje zisk v penězích, nejen výnos: u každého příkazu žebříku, v součtu i na potvrzení. Výnos i zisk jsou vždy po poplatcích.",
+                    "Ikona u průměrné nákupní ceny vysvětluje, jak se počítá a že dřívější prodeje ubírají nejdřív nejlevnější nákupy.",
+                ),
+                "en" to listOf(
+                    "New sell-only plan for crypto you already hold on the exchange account. Enter the opening position as any two of price, amount and amount paid, the third is calculated. AccBot never buys with this plan.",
+                    "Add purchases made outside AccBot to any plan as manual entries. They count in the average buy price and statistics, are included in backups, and an API import after them starts from their date.",
+                    "Buy Now above the safety limit no longer refuses to buy. It shows how many times the plan bought in the last 24 hours and for how much, and asks you to confirm. Only automatic buys stay blocked.",
+                    "Amount fields show thousands separators and the decimal separator of your language. Pasted numbers in either format are read correctly.",
+                    "The sell wizard shows profit in money, not just proceeds: for every order of a ladder, in the total and on the confirmation. Proceeds and profit are always after fees.",
+                    "An info icon next to the average buy price explains how it is calculated and that earlier sells use up the cheapest buys first.",
+                ),
+            )
+        ),
+        ChangelogEntry(
             versionCode = 29300,
             version = "2.9.3",
             titles = mapOf(

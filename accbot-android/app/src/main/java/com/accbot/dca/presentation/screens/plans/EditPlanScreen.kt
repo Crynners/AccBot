@@ -188,7 +188,7 @@ fun EditPlanScreen(
                             onTargetAmountChanged = viewModel.planForm::setTargetAmount,
                             exchange = uiState.exchange,
                             errorMessage = if (uiState.isSaving) uiState.error else null,
-                            showSellSection = uiState.tradingEnabled,
+                            showSellSection = true,
                             onAllowSellsChanged = viewModel::setAllowSells,
                             onTargetProfitAmountChanged = viewModel.planForm::setTargetProfitAmount
                         )

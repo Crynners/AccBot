@@ -29,6 +29,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.accbot.dca.R
 import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.Exchange
+import com.accbot.dca.domain.model.PlanType
+import com.accbot.dca.domain.usecase.SellAvailability
+import com.accbot.dca.domain.model.Transaction
 import com.accbot.dca.domain.model.TransactionStatus
 import com.accbot.dca.domain.model.supportsApiImport
 import com.accbot.dca.presentation.components.*
@@ -53,13 +56,18 @@ fun PlanDetailsScreen(
     onNavigateToEdit: () -> Unit,
     onNavigateToHistory: ((crypto: String, fiat: String) -> Unit)? = null,
     onNavigateToTransactionDetails: ((Long) -> Unit)? = null,
+    onNavigateToConnection: ((connectionId: Long) -> Unit)? = null,
     viewModel: PlanDetailsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val sellUiVisible by viewModel.sellUiVisible.collectAsStateWithLifecycle()
+    val sellAvailability by viewModel.sellAvailability.collectAsStateWithLifecycle()
+    var sellUnavailableDialog by rememberSaveable { mutableStateOf(false) }
     val planPnL by viewModel.planPnL.collectAsStateWithLifecycle()
     val openSells by viewModel.openSells.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    val manualEntries by viewModel.manualEntries.collectAsStateWithLifecycle()
+    // null = closed; ManualEntryDialogTarget(null) = add; ManualEntryDialogTarget(tx) = edit
+    var manualEntryDialog by remember { mutableStateOf<ManualEntryDialogTarget?>(null) }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
@@ -70,7 +78,6 @@ fun PlanDetailsScreen(
     var deleteTransactionsConfirmText by rememberSaveable { mutableStateOf("") }
     var dangerZoneExpanded by rememberSaveable { mutableStateOf(false) }
     var sellWizardOpen by rememberSaveable { mutableStateOf(false) }
-    var showBuyNowDialog by rememberSaveable { mutableStateOf(false) }
     var configExpanded by rememberSaveable { mutableStateOf(false) }
     var balanceExpanded by rememberSaveable { mutableStateOf(true) }
     var shareDialogOpen by rememberSaveable { mutableStateOf(false) }
@@ -96,10 +103,65 @@ fun PlanDetailsScreen(
         viewModel.snackbar.collect { msg -> snackbarHostState.showSnackbar(msg) }
     }
 
+    manualEntryDialog?.let { target ->
+        uiState.plan?.let { dialogPlan ->
+            ManualEntryDialog(
+                crypto = dialogPlan.crypto,
+                fiat = dialogPlan.fiat,
+                entry = target.entry,
+                onSave = { values, millis, onResult ->
+                    viewModel.saveManualEntry(target.entry?.id, values, millis, onResult)
+                },
+                onDelete = { viewModel.deleteManualEntry(it.id) },
+                onDismiss = { manualEntryDialog = null }
+            )
+        }
+    }
+
     if (sellWizardOpen) {
         SellWizardBottomSheet(
             planId = planId,
             onDismiss = { sellWizardOpen = false }
+        )
+    }
+
+    val blockedAvailability = sellAvailability
+    if (sellUnavailableDialog && blockedAvailability != null && blockedAvailability != SellAvailability.Available) {
+        val dialogPlan = uiState.plan
+        val reasonText = when (blockedAvailability) {
+            SellAvailability.NoHoldings -> stringResource(R.string.sell_unavailable_no_holdings, dialogPlan?.crypto ?: "")
+            SellAvailability.TradingDisabled -> stringResource(R.string.sell_unavailable_trading_disabled)
+            SellAvailability.MissingCredentials -> stringResource(R.string.sell_unavailable_missing_credentials)
+            else -> stringResource(R.string.sell_unavailable_exchange_unsupported)
+        }
+        val actionLabel: String? = when (blockedAvailability) {
+            SellAvailability.NoHoldings -> stringResource(R.string.sell_unavailable_action_add_entry)
+            SellAvailability.TradingDisabled -> stringResource(R.string.sell_unavailable_action_enable)
+            SellAvailability.MissingCredentials ->
+                if (onNavigateToConnection != null) stringResource(R.string.sell_unavailable_action_open_connection) else null
+            else -> null
+        }
+        AlertDialog(
+            onDismissRequest = { sellUnavailableDialog = false },
+            title = { Text(stringResource(R.string.sell_unavailable_title)) },
+            text = { Text(reasonText) },
+            confirmButton = {
+                if (actionLabel != null) {
+                    TextButton(onClick = {
+                        sellUnavailableDialog = false
+                        when (blockedAvailability) {
+                            SellAvailability.NoHoldings -> manualEntryDialog = ManualEntryDialogTarget(null)
+                            SellAvailability.TradingDisabled -> viewModel.enableTrading()
+                            SellAvailability.MissingCredentials ->
+                                dialogPlan?.let { onNavigateToConnection?.invoke(it.connectionId) }
+                            else -> Unit
+                        }
+                    }) { Text(actionLabel) }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { sellUnavailableDialog = false }) { Text(stringResource(R.string.common_cancel)) }
+            }
         )
     }
 
@@ -155,9 +217,11 @@ fun PlanDetailsScreen(
 
     // Delete all transactions confirmation dialog
     if (showDeleteTransactionsDialog) {
+        // Manual entries are kept by the delete, so they must not be part of the count.
         val txCount = uiState.transactions.count {
-            it.status != TransactionStatus.PENDING && it.status != TransactionStatus.PARTIAL
+            !it.isManualEntry && it.status != TransactionStatus.PENDING && it.status != TransactionStatus.PARTIAL
         }
+        val hasManualEntries = uiState.transactions.any { it.isManualEntry }
         AlertDialog(
             onDismissRequest = {
                 showDeleteTransactionsDialog = false
@@ -167,6 +231,10 @@ fun PlanDetailsScreen(
             text = {
                 Column {
                     Text(stringResource(R.string.plan_details_delete_transactions_text, txCount))
+                    if (hasManualEntries) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(stringResource(R.string.plan_details_delete_transactions_manual_kept))
+                    }
                     Spacer(modifier = Modifier.height(16.dp))
                     OutlinedTextField(
                         value = deleteTransactionsConfirmText,
@@ -242,29 +310,52 @@ fun PlanDetailsScreen(
         )
     }
 
-    if (showBuyNowDialog) {
+    uiState.buyNowConfirm?.let { check ->
         uiState.plan?.let { plan ->
+            val overLimit = check.needsConfirmation
             AlertDialog(
-                onDismissRequest = { showBuyNowDialog = false },
-                title = { Text(stringResource(R.string.plan_details_buy_now_title)) },
-                text = {
+                onDismissRequest = { viewModel.dismissBuyNow() },
+                title = {
                     Text(
                         stringResource(
-                            R.string.plan_details_buy_now_message,
-                            "${plan.amount.toPlainString()} ${plan.fiat}",
-                            plan.crypto,
-                            plan.exchange.displayName
+                            if (overLimit) R.string.buy_now_over_limit_title else R.string.plan_details_buy_now_title
                         )
                     )
                 },
+                text = {
+                    val plainMessage = stringResource(
+                        R.string.plan_details_buy_now_message,
+                        "${plan.amount.toPlainString()} ${plan.fiat}",
+                        plan.crypto,
+                        plan.exchange.displayName
+                    )
+                    if (overLimit) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                stringResource(
+                                    R.string.buy_now_over_limit_message,
+                                    check.buysLast24h,
+                                    NumberFormatters.fiat(check.spentLast24h),
+                                    check.fiat
+                                )
+                            )
+                            Text(plainMessage)
+                        }
+                    } else {
+                        Text(plainMessage)
+                    }
+                },
                 confirmButton = {
-                    TextButton(onClick = {
-                        showBuyNowDialog = false
-                        viewModel.buyNow()
-                    }) { Text(stringResource(R.string.plan_details_buy_now)) }
+                    TextButton(onClick = { viewModel.confirmBuyNow() }) {
+                        Text(
+                            stringResource(
+                                if (overLimit) R.string.buy_now_over_limit_confirm else R.string.plan_details_buy_now
+                            )
+                        )
+                    }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showBuyNowDialog = false }) { Text(stringResource(R.string.common_cancel)) }
+                    TextButton(onClick = { viewModel.dismissBuyNow() }) { Text(stringResource(R.string.common_cancel)) }
                 }
             )
         }
@@ -293,11 +384,14 @@ fun PlanDetailsScreen(
             if (barPlan != null) {
                 PlanActionBar(
                     isEnabled = barPlan.isEnabled,
-                    showSell = sellUiVisible,
-                    sellEnabled = (planPnL?.currentCryptoHeld ?: BigDecimal.ZERO) > BigDecimal.ZERO,
+                    sellOnly = barPlan.planType == PlanType.SELL_ONLY,
+                    showSell = sellAvailability != null,
                     onToggle = { viewModel.togglePlanEnabled() },
-                    onBuyNow = { showBuyNowDialog = true },
-                    onSell = { sellWizardOpen = true }
+                    onBuyNow = { viewModel.requestBuyNow() },
+                    onSell = {
+                        if (sellAvailability == SellAvailability.Available) sellWizardOpen = true
+                        else sellUnavailableDialog = true
+                    }
                 )
             }
         }
@@ -435,12 +529,20 @@ fun PlanDetailsScreen(
                                 Spacer(modifier = Modifier.height(16.dp))
 
                                 // Status (pause / resume lives in the bottom action bar)
-                                val successCol = successColor()
-                                Text(
-                                    text = if (plan.isEnabled) stringResource(R.string.plan_details_active) else stringResource(R.string.plan_details_paused),
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (plan.isEnabled) successCol else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                if (plan.planType == PlanType.SELL_ONLY) {
+                                    Text(
+                                        text = stringResource(R.string.plan_type_sell_only_badge),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    val successCol = successColor()
+                                    Text(
+                                        text = if (plan.isEnabled) stringResource(R.string.plan_details_active) else stringResource(R.string.plan_details_paused),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (plan.isEnabled) successCol else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -567,6 +669,7 @@ fun PlanDetailsScreen(
                     }
 
                     // 3. Plan Setup card (merged Configuration + Strategy)
+                    if (plan.planType != PlanType.SELL_ONLY) {
                     item {
                         Card(
                             colors = CardDefaults.cardColors(
@@ -585,109 +688,115 @@ fun PlanDetailsScreen(
                                     onToggle = { configExpanded = !configExpanded }
                                 )
                                 if (configExpanded) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
+                                    if (plan.planType != PlanType.SELL_ONLY) {
                                         Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Default.AttachMoney,
-                                                contentDescription = null,
-                                                tint = accentColor(),
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Column {
-                                                Text(
-                                                    text = stringResource(R.string.plan_details_amount),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                Text(
-                                                    text = "${plan.amount} ${plan.fiat}",
-                                                    fontWeight = FontWeight.Medium
-                                                )
-                                            }
-                                        }
-                                        if (plan.exchange == Exchange.BINANCE) {
-                                            IconButton(
-                                                onClick = { showLotSizeInfo = true }
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.weight(1f)
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Default.Info,
+                                                    imageVector = Icons.Default.AttachMoney,
                                                     contentDescription = null,
                                                     tint = accentColor(),
                                                     modifier = Modifier.size(20.dp)
                                                 )
+                                                Spacer(modifier = Modifier.width(12.dp))
+                                                Column {
+                                                    Text(
+                                                        text = stringResource(R.string.plan_details_amount),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                    Text(
+                                                        text = "${plan.amount} ${plan.fiat}",
+                                                        fontWeight = FontWeight.Medium
+                                                    )
+                                                }
+                                            }
+                                            if (plan.exchange == Exchange.BINANCE) {
+                                                IconButton(
+                                                    onClick = { showLotSizeInfo = true }
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Info,
+                                                        contentDescription = null,
+                                                        tint = accentColor(),
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
                                             }
                                         }
+
+                                        val frequencyDisplayText = if (plan.frequency == com.accbot.dca.domain.model.DcaFrequency.CUSTOM && plan.cronExpression != null) {
+                                            com.accbot.dca.domain.util.CronUtils.describeCron(plan.cronExpression) ?: stringResource(plan.frequency.displayNameRes)
+                                        } else {
+                                            stringResource(plan.frequency.displayNameRes)
+                                        }
+                                        PlanConfigRow(
+                                            icon = Icons.Default.Schedule,
+                                            label = stringResource(R.string.plan_details_frequency),
+                                            value = frequencyDisplayText
+                                        )
                                     }
 
-                                    val frequencyDisplayText = if (plan.frequency == com.accbot.dca.domain.model.DcaFrequency.CUSTOM && plan.cronExpression != null) {
-                                        com.accbot.dca.domain.util.CronUtils.describeCron(plan.cronExpression) ?: stringResource(plan.frequency.displayNameRes)
-                                    } else {
-                                        stringResource(plan.frequency.displayNameRes)
+                                    if (plan.planType != PlanType.SELL_ONLY) {
+                                        PlanConfigRow(
+                                            icon = Icons.Default.Timer,
+                                            label = stringResource(R.string.plan_details_next_execution),
+                                            value = uiState.timeUntilNextExecution
+                                        )
                                     }
-                                    PlanConfigRow(
-                                        icon = Icons.Default.Schedule,
-                                        label = stringResource(R.string.plan_details_frequency),
-                                        value = frequencyDisplayText
-                                    )
 
-                                    PlanConfigRow(
-                                        icon = Icons.Default.Timer,
-                                        label = stringResource(R.string.plan_details_next_execution),
-                                        value = uiState.timeUntilNextExecution
-                                    )
+                                    if (plan.planType != PlanType.SELL_ONLY) {
+                                        // Strategy (merged from separate card)
+                                        HorizontalDivider()
 
-                                    // Strategy (merged from separate card)
-                                    HorizontalDivider()
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
                                         Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Icon(
-                                                imageVector = when (plan.strategy) {
-                                                    is DcaStrategy.Classic -> Icons.Default.Repeat
-                                                    is DcaStrategy.AthBased -> Icons.AutoMirrored.Filled.TrendingDown
-                                                    is DcaStrategy.FearAndGreed -> Icons.Default.Psychology
-                                                },
-                                                contentDescription = null,
-                                                tint = accentColor(),
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(12.dp))
-                                            Column {
-                                                Text(
-                                                    text = stringResource(plan.strategy.displayNameRes),
-                                                    fontWeight = FontWeight.Medium
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(
+                                                    imageVector = when (plan.strategy) {
+                                                        is DcaStrategy.Classic -> Icons.Default.Repeat
+                                                        is DcaStrategy.AthBased -> Icons.AutoMirrored.Filled.TrendingDown
+                                                        is DcaStrategy.FearAndGreed -> Icons.Default.Psychology
+                                                    },
+                                                    contentDescription = null,
+                                                    tint = accentColor(),
+                                                    modifier = Modifier.size(20.dp)
                                                 )
-                                                Text(
-                                                    text = stringResource(plan.strategy.descriptionRes),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                Spacer(modifier = Modifier.width(12.dp))
+                                                Column {
+                                                    Text(
+                                                        text = stringResource(plan.strategy.displayNameRes),
+                                                        fontWeight = FontWeight.Medium
+                                                    )
+                                                    Text(
+                                                        text = stringResource(plan.strategy.descriptionRes),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                            IconButton(
+                                                onClick = { showStrategyInfo = true }
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Info,
+                                                    contentDescription = stringResource(R.string.add_plan_strategy_info),
+                                                    tint = accentColor(),
+                                                    modifier = Modifier.size(20.dp)
                                                 )
                                             }
-                                        }
-                                        IconButton(
-                                            onClick = { showStrategyInfo = true }
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Info,
-                                                contentDescription = stringResource(R.string.add_plan_strategy_info),
-                                                tint = accentColor(),
-                                                modifier = Modifier.size(20.dp)
-                                            )
                                         }
                                     }
 
@@ -733,6 +842,7 @@ fun PlanDetailsScreen(
                                 }
                             )
                         }
+                    }
                     }
 
                     // 4. Exchange Balance card (with heading)
@@ -804,8 +914,8 @@ fun PlanDetailsScreen(
                     }
 
                     // 4.5 Sell section (P&L card, open orders, create-sell button).
-                    // Shown only when plan opted in + global trading enabled + exchange supports it.
-                    if (sellUiVisible) {
+                    // Shown whenever the plan allows sells.
+                    if (sellAvailability != null) {
                         planPnL?.let { pnl ->
                             item {
                                 PnLCard(
@@ -827,6 +937,30 @@ fun PlanDetailsScreen(
                             }
                         }
 
+                    }
+
+                    // 4b. Manual entries (opening positions)
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.manual_entries_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                            TextButton(onClick = { manualEntryDialog = ManualEntryDialogTarget(null) }) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.manual_entry_add))
+                            }
+                        }
+                    }
+                    items(manualEntries, key = { "manual-${it.id}" }) { entry ->
+                        ManualEntryRow(entry = entry, onClick = { manualEntryDialog = ManualEntryDialogTarget(entry) })
                     }
 
                     // 5. Transactions section (with Import API in header)
@@ -926,7 +1060,9 @@ fun PlanDetailsScreen(
                     }
 
                     if (dangerZoneExpanded) {
-                        if (uiState.transactions.isNotEmpty()) {
+                        if (uiState.transactions.any {
+                                !it.isManualEntry && it.status != TransactionStatus.PENDING && it.status != TransactionStatus.PARTIAL
+                            }) {
                             item {
                                 OutlinedCard(
                                     modifier = Modifier
@@ -1062,16 +1198,60 @@ private fun CompactStat(
     }
 }
 
+private data class ManualEntryDialogTarget(val entry: Transaction?)
+
+@Composable
+private fun ManualEntryRow(entry: Transaction, onClick: () -> Unit) {
+    val dateText = remember(entry.executedAt) {
+        java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
+            .withZone(java.time.ZoneId.systemDefault())
+            .format(entry.executedAt)
+    }
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = dateText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(
+                    text = stringResource(
+                        R.string.manual_entry_row_detail,
+                        NumberFormatters.crypto(entry.cryptoAmount),
+                        entry.crypto,
+                        NumberFormatters.fiat(entry.price),
+                        entry.fiat
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = "${NumberFormatters.fiat(entry.fiatAmount)} ${entry.fiat}",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
 /** Sticky actions of a plan, always reachable without scrolling past stats and history. */
 @Composable
 private fun PlanActionBar(
     isEnabled: Boolean,
+    sellOnly: Boolean,
     showSell: Boolean,
-    sellEnabled: Boolean,
     onToggle: () -> Unit,
     onBuyNow: () -> Unit,
     onSell: () -> Unit
 ) {
+    // SELL_ONLY plans without a Sell button would leave an empty bar.
+    if (sellOnly && !showSell) return
     Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
         Row(
             modifier = Modifier
@@ -1080,7 +1260,7 @@ private fun PlanActionBar(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedButton(onClick = onToggle, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+            if (!sellOnly) OutlinedButton(onClick = onToggle, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
                 Icon(
                     imageVector = if (isEnabled) Icons.Default.Pause else Icons.Default.PlayArrow,
                     contentDescription = null,
@@ -1092,7 +1272,7 @@ private fun PlanActionBar(
                     maxLines = 1
                 )
             }
-            FilledTonalButton(
+            if (!sellOnly) FilledTonalButton(
                 onClick = onBuyNow,
                 enabled = isEnabled,
                 modifier = Modifier.weight(1f),
@@ -1105,7 +1285,6 @@ private fun PlanActionBar(
             if (showSell) {
                 Button(
                     onClick = onSell,
-                    enabled = sellEnabled,
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {

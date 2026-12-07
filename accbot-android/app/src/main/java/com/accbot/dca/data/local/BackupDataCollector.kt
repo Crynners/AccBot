@@ -66,11 +66,11 @@ class BackupDataCollector @Inject constructor(
             emptyList()
         }
 
-        val transactions = if (options.includeTransactions) {
-            transactionDao.getAllTransactionsOnce().map { it.toBackup() }
-        } else {
-            emptyList()
-        }
+        // Manual entries (opening positions) cannot be reloaded from the exchange, so they have
+        // their own switch independent of regular transactions.
+        val transactions = transactionDao.getAllTransactionsOnce()
+            .filter { if (it.isManualEntry) options.includeManualEntries else options.includeTransactions }
+            .map { it.toBackup() }
 
         val notifications = if (options.includeNotifications) {
             notificationDao.getAllNotificationsOnce().map { it.toBackup() }
@@ -102,11 +102,13 @@ class BackupDataCollector @Inject constructor(
         val isSandbox = userPreferences.isSandboxMode()
         @Suppress("DEPRECATION")
         val credentialCount = credentialsStore.getConfiguredExchanges(isSandbox).size
+        val manualEntries = transactionDao.getManualEntryCount()
         return BackupDataCounts(
             planCount = dcaPlanDao.getPlanCount(),
             thresholdCount = withdrawalThresholdDao.getAllThresholdsOnce().size,
             credentialCount = credentialCount,
-            transactionCount = transactionDao.getTransactionCount(),
+            transactionCount = transactionDao.getTransactionCount() - manualEntries,
+            manualEntries = manualEntries,
             notificationCount = notificationDao.getNotificationCount(),
             withdrawalCount = withdrawalDao.getWithdrawalCount()
         )
@@ -134,7 +136,8 @@ class BackupDataCollector @Inject constructor(
         allowSells = allowSells,
         targetProfitAmount = targetProfitAmount?.toPlainString(),
         name = name,
-        displayOrder = displayOrder
+        displayOrder = displayOrder,
+        planType = planType.name
     )
 
     private fun TransactionEntity.toBackup() = BackupTransaction(
@@ -156,7 +159,9 @@ class BackupDataCollector @Inject constructor(
         connectionId = connectionId,
         side = side.name,
         limitPrice = limitPrice?.toPlainString(),
-        requestedCryptoAmount = requestedCryptoAmount?.toPlainString()
+        requestedCryptoAmount = requestedCryptoAmount?.toPlainString(),
+        trigger = trigger.name,
+        isManualEntry = isManualEntry
     )
 
     private fun NotificationEntity.toBackup() = BackupNotification(

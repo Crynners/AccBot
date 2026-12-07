@@ -248,6 +248,8 @@
     <string name="backup_include_credentials">Exchange Credentials</string>
     <string name="backup_include_credentials_hint">Encryption required</string>
     <string name="backup_include_transactions">Transactions</string>
+    <string name="backup_include_manual_entries">Manual entries (%1$d)</string>
+    <string name="backup_include_manual_entries_hint">Opening positions you entered by hand. They cannot be reloaded from the exchange.</string>
     <string name="backup_include_notifications">Notifications</string>
     <string name="backup_include_withdrawals">Withdrawals</string>
     <string name="backup_encryption_password">Password</string>
@@ -395,6 +397,9 @@
     <string name="add_plan_auto_withdrawal_desc">Automatically send to your wallet</string>
     <string name="add_plan_wallet_address">%1$s Wallet Address</string>
     <string name="add_plan_create">Create DCA Plan</string>
+    <string name="add_plan_title_sell_only">Create sell plan</string>
+    <string name="add_plan_create_sell_only">Create sell plan</string>
+    <string name="manual_entry_date_required_hint">Pick the date you acquired it.</string>
     <string name="add_plan_monthly_estimate">Monthly Estimate</string>
     <string name="add_plan_monthly_approx">~%1$s %2$s/month</string>
     <string name="add_plan_monthly_range">%1$s - %2$s %3$s/month</string>
@@ -437,6 +442,14 @@
     <string name="plan_details_delete_transactions_hint">Type %1$d to confirm</string>
     <string name="plan_details_delete_transactions_button">Delete closed transactions</string>
     <string name="plan_details_delete_transactions_success">%1$d transactions deleted</string>
+    <string name="plan_details_delete_transactions_manual_kept">Manual entries are kept.</string>
+    <string name="pnl_card_title">P&amp;L</string>
+    <string name="pnl_card_held">Held:</string>
+    <string name="pnl_card_avg_buy">Avg. buy price:</string>
+    <string name="pnl_card_realized">Realized:</string>
+    <string name="pnl_card_unrealized">Unrealized:</string>
+    <string name="pnl_card_net">Net:</string>
+    <string name="pnl_card_target">Target: %1$s %2$s (%3$d%%)</string>
     <string name="plan_details_delete_blocked_title">Cannot delete plan</string>
     <string name="plan_details_delete_blocked_text">Resolve this plan’s pending orders or orders awaiting review before deleting it.</string>
 
@@ -740,6 +753,7 @@
     <string name="exchange_connection_open_orders">Resolve pending orders for this connection before removing it.</string>
     <string name="transaction_purchase_order_unverified">The order ID could not be verified. Check that it is a purchase of this pair made at that time.</string>
     <string name="notification_runaway_disabled">Plan paused: an unusually high number of purchases was detected. Check your account and re-enable once resolved.</string>
+    <string name="notification_manual_buy_skipped">Purchase skipped: this plan already bought unusually often in the last 24 hours. Use Buy now and confirm to buy anyway.</string>
     <string name="notification_low_balance_title">Low balance on %1$s</string>
     <string name="notification_low_balance_text">%1$s of %2$s remaining for DCA</string>
     <string name="notification_low_balance_less_1_day">&lt; 1 day</string>
@@ -1114,7 +1128,7 @@
     <string name="sell_wizard_limit_price">Limit price</string>
     <string name="sell_wizard_chip_spot">Market</string>
     <string name="sell_wizard_summary">Summary</string>
-    <string name="sell_wizard_proceeds">Proceeds:</string>
+    <string name="sell_wizard_proceeds">Sale value</string>
     <string name="sell_wizard_instant_fill_warning">The sell will execute immediately. The limit price is below the current market price (%1$s %2$s), so the order fills right away at the best offer on the exchange, usually a little below the market price. This is not an error.</string>
     <string name="sell_wizard_far_from_market_warning">The price is far above market - the order may take a long time to fill.</string>
     <string name="sell_wizard_proceed">Continue</string>
@@ -1125,20 +1139,23 @@
     <string name="sell_wizard_confirm_side_sell">SELL</string>
     <string name="sell_wizard_confirm_amount">Amount:</string>
     <string name="sell_wizard_confirm_limit_price">Limit price:</string>
-    <string name="sell_wizard_confirm_proceeds">Proceeds:</string>
+    <string name="sell_wizard_confirm_proceeds">Proceeds (after fees):</string>
     <string name="sell_wizard_confirm_warning">This action will submit an order to %1$s and cannot be undone. The order can be cancelled later, as long as it has not been partially or fully filled.</string>
     <string name="sell_wizard_back">Back</string>
     <string name="sell_wizard_submit">Submit</string>
     <string name="sell_wizard_timeout_title">Cannot verify order status</string>
     <string name="sell_wizard_timeout_text">Connection to the exchange failed or timed out. The order may have been submitted, but cannot be confirmed. Check open orders on the exchange via web and cancel any duplicates if needed.</string>
-    <string name="sell_wizard_avg_buy_helper_auto">Auto-calculated from this plan</string>
+    <string name="sell_wizard_avg_buy_helper_auto">Average of the %1$s %2$s you have left after earlier sells</string>
     <string name="sell_wizard_avg_buy_helper_manual">Manually entered</string>
     <string name="sell_wizard_avg_buy_helper_required">No buys yet (or all sold) - enter manually</string>
     <string name="sell_wizard_avg_buy_reset">Calc from plan</string>
-    <string name="sell_wizard_net_fiat">Net proceeds (after fees)</string>
+    <string name="sell_wizard_summary_net_proceeds">Proceeds (after fees)</string>
+    <string name="sell_wizard_avg_buy_info_title">How the average buy price is calculated</string>
+    <string name="sell_wizard_avg_buy_info_text">The average is weighted by amount over this plan\'s buys and manual entries.\n\nEvery earlier sell (including an open limit order) uses up the cheapest buys made before it. The average therefore covers only the crypto you have left and usually rises after a sell.\n\nBuy fees are not included in the average.\n\nProfit = proceeds after fees - amount sold × average buy price.\n\nTo calculate it differently, enter your own value in the field.</string>
+    <string name="sell_wizard_net_fiat">Proceeds (after fees)</string>
     <string name="sell_wizard_net_preset_label">Profit on this transaction:</string>
     <string name="sell_wizard_summary_fee">Estimated fee</string>
-    <string name="sell_wizard_summary_net_profit">Net profit (after fees)</string>
+    <string name="sell_wizard_summary_net_profit">Profit (after fees)</string>
     <string name="sell_wizard_summary_remaining_after">After this sell</string>
     <string name="sell_wizard_summary_target_progress">Plan target progress</string>
     <string name="sell_wizard_loss_below_buy">Selling below buy price: %1$s %2$s loss</string>
@@ -1152,12 +1169,15 @@
     <string name="sell_wizard_ladder_range_profit">Profit %</string>
     <string name="sell_wizard_ladder_amount_equal_crypto">Equal crypto</string>
     <string name="sell_wizard_ladder_amount_equal_fiat">Equal fiat</string>
-    <string name="sell_wizard_ladder_preview_total">Total at full fill</string>
+    <string name="sell_wizard_ladder_total_with_profit">If fully filled: proceeds %1$s %3$s · profit %2$s %3$s (%4$s) after fees</string>
+    <string name="sell_wizard_net_profit_line">= profit %1$s %2$s (%3$s)</string>
+    <string name="sell_wizard_confirm_profit">Profit (after fees):</string>
+    <string name="sell_wizard_ladder_preview_total">Proceeds at full fill</string>
     <string name="sell_wizard_ladder_outcome_all">All %1$d orders placed</string>
     <string name="sell_wizard_ladder_outcome_partial">Placed %1$d of %2$d. Stopped: %3$s</string>
     <string name="sell_wizard_ladder_dialog_title">Result</string>
     <string name="sell_wizard_ladder_table_profit">Profit</string>
-    <string name="sell_wizard_ladder_table_net">Net</string>
+    <string name="sell_wizard_ladder_table_net">Proceeds</string>
     <string name="open_sells_title">Open sell orders (%1$d)</string>
     <string name="open_sells_status_partial">Partial: %1$s %% (%2$s / %3$s)</string>
     <string name="open_sells_status_pending">Waiting for fill</string>
@@ -1179,8 +1199,8 @@
     <string name="sell_wizard_ladder_error_to_must_exceed_from">To must be greater than From (both positive)</string>
     <string name="sell_wizard_ladder_error_insufficient">Not enough available</string>
     <string name="sell_wizard_ladder_error_below_min">Smallest order (%1$s %2$s) is below the minimum %3$s %2$s</string>
-    <string name="sell_wizard_ladder_error_net_unreachable_max">Target net proceeds are unreachable in equal-fiat mode (must be below %1$s %2$s for this starting price and order count)</string>
-    <string name="sell_wizard_ladder_error_net_unreachable_min">Target net proceeds must exceed %1$s %2$s</string>
+    <string name="sell_wizard_ladder_error_net_unreachable_max">Target proceeds are unreachable in equal-fiat mode (must be below %1$s %2$s for this starting price and order count)</string>
+    <string name="sell_wizard_ladder_error_net_unreachable_min">Target proceeds must exceed %1$s %2$s</string>
     <string name="sell_wizard_ladder_error_invalid_order">One or more generated orders have invalid amount or price</string>
     <string name="sell_validation_sells_disabled">Sells are disabled for this plan</string>
     <string name="sell_wizard_ladder_instant_fill_warning">Orders at or below the market price (%2$s %3$s): %1$d. They will fill immediately.</string>
@@ -1309,13 +1329,50 @@
 
     <!-- Sell wizard advanced section -->
     <string name="sell_wizard_advanced">Advanced</string>
-    <string name="sell_wizard_advanced_hint">Split into several orders, own average buy price, net proceeds target</string>
+    <string name="sell_wizard_advanced_hint">Split into several orders, own average buy price, proceeds target</string>
 
     <!-- Plan details action bar -->
     <string name="plan_details_pause">Pause</string>
     <string name="plan_details_resume">Resume</string>
     <string name="plan_details_buy_now">Buy now</string>
     <string name="plan_details_sell">Sell</string>
+    <string name="buy_now_over_limit_title">Buy again?</string>
+    <string name="buy_now_over_limit_message">In the last 24 hours this plan has already bought %1$d times, %2$s %3$s in total. Do you really want to buy again?</string>
+    <string name="buy_now_over_limit_confirm">Buy anyway</string>
+    <string name="run_now_over_limit_intro">These plans have already bought a lot in the last 24 hours:</string>
+    <string name="run_now_over_limit_item">%1$s: %2$d times, %3$s %4$s in total</string>
     <string name="plan_details_buy_now_title">Buy now?</string>
     <string name="plan_details_buy_now_message">AccBot sends a purchase of %2$s for %1$s to %3$s right away. The next purchase is then scheduled from the plan\'s frequency.</string>
+    <string name="transaction_manual_entry_badge">Manual entry</string>
+    <string name="plan_type_sell_only_badge">Sell only</string>
+    <string name="dashboard_sell_only_held">Held: %1$s %2$s</string>
+    <string name="manual_entries_title">Manual entries</string>
+    <string name="manual_entry_add">Add manual entry</string>
+    <string name="manual_entry_edit">Edit manual entry</string>
+    <string name="manual_entry_hint">Fill in any two of price, amount and paid sum. The third one is calculated.</string>
+    <string name="manual_entry_price">Price per 1 %1$s</string>
+    <string name="manual_entry_amount">Amount %1$s</string>
+    <string name="manual_entry_paid">Paid %1$s</string>
+    <string name="manual_entry_date">Acquired on</string>
+    <string name="manual_entry_computed_hint">Calculated. Clear another field to change it.</string>
+    <string name="manual_entry_row_detail">%1$s %2$s at %3$s %4$s</string>
+    <string name="manual_entry_delete_title">Delete manual entry?</string>
+    <string name="manual_entry_delete_message">The entry is removed from the plan history and statistics.</string>
+    <string name="manual_entry_error_not_two_values">Fill in exactly two of the three values.</string>
+    <string name="manual_entry_error_not_positive">All values must be greater than zero.</string>
+    <string name="manual_entry_error_future_date">The date cannot be in the future.</string>
+    <string name="manual_entry_error_plan_not_found">The plan no longer exists.</string>
+    <string name="manual_entry_error_generic">The manual entry could not be saved.</string>
+    <string name="plan_type_dca">DCA plan</string>
+    <string name="plan_type_sell_only">Sell only</string>
+    <string name="plan_type_sell_only_hint">For crypto you already hold on this account. AccBot never buys with this plan.</string>
+    <string name="plan_opening_position_title">Opening position</string>
+    <string name="sell_unavailable_title">Selling is not available</string>
+    <string name="sell_unavailable_no_holdings">This plan holds no %1$s. Add a manual entry with what you hold on this account.</string>
+    <string name="sell_unavailable_trading_disabled">Selling is turned off in the app. Turn it on to be able to place sell orders.</string>
+    <string name="sell_unavailable_missing_credentials">This plan has no API keys for its exchange connection. Open the connection and add them.</string>
+    <string name="sell_unavailable_exchange_unsupported">This exchange does not support placing limit sell orders from AccBot.</string>
+    <string name="sell_unavailable_action_add_entry">Add manual entry</string>
+    <string name="sell_unavailable_action_enable">Turn on selling</string>
+    <string name="sell_unavailable_action_open_connection">Open connection</string>
 </resources>

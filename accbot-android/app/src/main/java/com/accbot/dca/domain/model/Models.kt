@@ -179,7 +179,9 @@ data class DcaPlan(
     /**
      * Optional profit goal in [fiat]. Null when user didn't specify a target.
      */
-    val targetProfitAmount: BigDecimal? = null
+    val targetProfitAmount: BigDecimal? = null,
+    /** DCA (scheduled buys) or SELL_ONLY (never buys). */
+    val planType: PlanType = PlanType.DCA
 )
 
 /**
@@ -230,7 +232,11 @@ data class Transaction(
      * Original requested crypto amount for SELL orders (fixed across lifecycle).
      * [cryptoAmount] tracks filled amount progressively. Null for BUYs.
      */
-    val requestedCryptoAmount: BigDecimal? = null
+    val requestedCryptoAmount: BigDecimal? = null,
+    /** What initiated this purchase. Only SCHEDULED buys count toward the safety breaker. */
+    val trigger: PurchaseTrigger = PurchaseTrigger.SCHEDULED,
+    /** True for transactions the user entered by hand. */
+    val isManualEntry: Boolean = false
 )
 
 enum class TransactionStatus {

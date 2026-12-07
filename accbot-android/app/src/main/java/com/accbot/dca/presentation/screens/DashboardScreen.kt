@@ -64,7 +64,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.accbot.dca.R
 import com.accbot.dca.data.remote.CryptoData
 import com.accbot.dca.data.remote.FearGreedData
+import com.accbot.dca.domain.model.canBuy
 import com.accbot.dca.domain.model.DcaFrequency
+import com.accbot.dca.domain.model.PlanType
 import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.Transaction
 import com.accbot.dca.domain.util.CronUtils
@@ -221,6 +223,40 @@ fun DashboardScreen(
             isSandbox = uiState.isSandboxMode,
             onDismiss = { viewModel.hideRunNowSheet() },
             onConfirm = { viewModel.runSelectedPlans(it) }
+        )
+    }
+
+    if (uiState.runNowConfirm.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissRunSelectedConfirm() },
+            title = { Text(stringResource(R.string.buy_now_over_limit_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.run_now_over_limit_intro))
+                    uiState.runNowConfirm.forEach { (label, check) ->
+                        Text(
+                            stringResource(
+                                R.string.run_now_over_limit_item,
+                                label,
+                                check.buysLast24h,
+                                NumberFormatters.fiat(check.spentLast24h),
+                                check.fiat
+                            ),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.confirmRunSelected() }) {
+                    Text(stringResource(R.string.buy_now_over_limit_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissRunSelectedConfirm() }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
         )
     }
 
@@ -876,6 +912,7 @@ internal fun DcaPlanCard(
         )
     }
     // Keep references fresh so pointerInput(Unit) always calls the latest lambdas
+    val sellOnly = plan.planType == PlanType.SELL_ONLY
     val currentOnDragStart by rememberUpdatedState(onDragStart)
     val currentOnDrag by rememberUpdatedState(onDrag)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
@@ -956,12 +993,14 @@ internal fun DcaPlanCard(
                             text = "${plan.crypto}/${plan.fiat}",
                             fontWeight = FontWeight.SemiBold
                         )
-                        Text(
-                            text = stringResource(plan.strategy.displayNameRes),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontStyle = FontStyle.Italic,
-                            color = accentCol
-                        )
+                        if (!sellOnly) {
+                            Text(
+                                text = stringResource(plan.strategy.displayNameRes),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontStyle = FontStyle.Italic,
+                                color = accentCol
+                            )
+                        }
                     }
                     val frequencyText = if (plan.frequency == DcaFrequency.CUSTOM && plan.cronExpression != null) {
                         CronUtils.describeCron(plan.cronExpression) ?: stringResource(plan.frequency.displayNameRes)
@@ -988,11 +1027,31 @@ internal fun DcaPlanCard(
                     } else {
                         "${plan.amount} ${plan.fiat} • $frequencyText"
                     }
-                    Text(
-                        text = amountText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    if (sellOnly) {
+                        Text(
+                            text = stringResource(R.string.plan_type_sell_only_badge),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentCol
+                        )
+                        planWithBalance.heldCrypto?.let { held ->
+                            Text(
+                                text = stringResource(
+                                    R.string.dashboard_sell_only_held,
+                                    NumberFormatters.crypto(held),
+                                    plan.crypto
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = amountText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Text(
                         // Render connection name as suffix when present (Phase 8 multi-connection)
                         text = if (planWithBalance.connectionName.isNotBlank())
@@ -1034,14 +1093,14 @@ internal fun DcaPlanCard(
                                 fontWeight = FontWeight.Medium
                             )
                         }
-                    } else if (!plan.isEnabled) {
+                    } else if (!sellOnly && !plan.isEnabled) {
                         Text(
                             text = stringResource(R.string.dashboard_plan_paused),
                             style = MaterialTheme.typography.bodySmall,
                             color = Warning,
                             fontWeight = FontWeight.Medium
                         )
-                    } else if (plan.nextExecutionAt != null) {
+                    } else if (!sellOnly && plan.nextExecutionAt != null) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1086,7 +1145,7 @@ internal fun DcaPlanCard(
                         }
                     }
                     // Balance duration info
-                    if (plan.isEnabled && planWithBalance.remainingDays != null) {
+                    if (!sellOnly && plan.isEnabled && planWithBalance.remainingDays != null) {
                         val balanceColor = if (planWithBalance.isLowBalance) Warning else MaterialTheme.colorScheme.onSurfaceVariant
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1179,7 +1238,7 @@ internal fun DcaPlanCard(
                     }
                 }
             }
-            Column(
+            if (!sellOnly) Column(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Switch(
@@ -1389,7 +1448,7 @@ private fun RunNowBottomSheet(
     onDismiss: () -> Unit,
     onConfirm: (List<Long>) -> Unit
 ) {
-    val enabledPlans = plans.filter { it.plan.isEnabled }
+    val enabledPlans = plans.filter { it.plan.isEnabled && it.plan.canBuy() }
     var selectedIds by remember { mutableStateOf(enabledPlans.map { it.plan.id }.toSet()) }
     val allSelected = selectedIds.size == enabledPlans.size && enabledPlans.isNotEmpty()
 

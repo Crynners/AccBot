@@ -10,6 +10,8 @@ import com.accbot.dca.domain.model.DcaResult
 import com.accbot.dca.domain.model.EncryptionMode
 import com.accbot.dca.domain.model.Exchange
 import com.accbot.dca.domain.model.ExchangeCredentials
+import com.accbot.dca.domain.model.PlanType
+import com.accbot.dca.domain.model.PurchaseTrigger
 import com.accbot.dca.domain.model.RestoreMode
 import com.accbot.dca.domain.model.TransactionStatus
 import com.accbot.dca.domain.usecase.BackupCryptoUseCase
@@ -207,6 +209,108 @@ class BackupPlanRoundTripTest {
         sandboxPreferences.setSandboxMode(false)
         val switchingResult = factory.create(credentials).marketBuy("BTC", "EUR", BigDecimal.TEN)
         assertTrue(switchingResult is DcaResult.Error && switchingResult.confirmedRejection)
+    }
+
+    @Test
+    fun `backup preserves plan type, trigger and manual entry flag`() = runTest {
+        val connectionId = db.exchangeConnectionDao().insert(ExchangeConnectionEntity(exchange = Exchange.COINMATE))
+        val planId = db.dcaPlanDao().insertPlan(plan(connectionId, "Prodej", 0).copy(planType = PlanType.SELL_ONLY))
+        val base = TransactionEntity(
+            planId = planId, exchange = Exchange.COINMATE, connectionId = connectionId,
+            crypto = "BTC", fiat = "CZK", fiatAmount = BigDecimal("150"),
+            cryptoAmount = BigDecimal("0.0001"), price = BigDecimal("1500000"),
+            fee = BigDecimal.ZERO, status = TransactionStatus.COMPLETED
+        )
+        db.transactionDao().insertTransaction(base.copy(exchangeOrderId = "manual", trigger = PurchaseTrigger.MANUAL))
+        db.transactionDao().insertTransaction(base.copy(exchangeOrderId = "entry", isManualEntry = true))
+        val backup = collector.collect(BackupExportOptions(includeTransactions = true))
+
+        db.close()
+        setUp()
+        importer.restore(backup, "prod", RestoreMode.Replace) as RestoreBackupResult.RestoreComplete
+
+        assertEquals(PlanType.SELL_ONLY, db.dcaPlanDao().getAllPlansOnce().single().planType)
+        val restored = db.transactionDao().getTransactionsByPlanSync(db.dcaPlanDao().getAllPlansOnce().single().id)
+            .associateBy { it.exchangeOrderId }
+        assertEquals(PurchaseTrigger.MANUAL, restored.getValue("manual").trigger)
+        assertFalse(restored.getValue("manual").isManualEntry)
+        assertEquals(PurchaseTrigger.SCHEDULED, restored.getValue("entry").trigger)
+        assertTrue(restored.getValue("entry").isManualEntry)
+    }
+
+    @Test
+    fun `old backup without new fields restores as DCA and scheduled`() = runTest {
+        val connectionId = db.exchangeConnectionDao().insert(ExchangeConnectionEntity(exchange = Exchange.COINMATE))
+        val planId = db.dcaPlanDao().insertPlan(plan(connectionId, "Stary", 0))
+        db.transactionDao().insertTransaction(TransactionEntity(
+            planId = planId, exchange = Exchange.COINMATE, connectionId = connectionId,
+            crypto = "BTC", fiat = "CZK", fiatAmount = BigDecimal("150"),
+            cryptoAmount = BigDecimal("0.0001"), price = BigDecimal("1500000"),
+            fee = BigDecimal.ZERO, status = TransactionStatus.COMPLETED, exchangeOrderId = "old"
+        ))
+        val backup = collector.collect(BackupExportOptions(includeTransactions = true))
+        val old = backup.copy(
+            plans = backup.plans.map { it.copy(planType = null) },
+            transactions = backup.transactions.map { it.copy(trigger = null, isManualEntry = null) }
+        )
+
+        db.close()
+        setUp()
+        importer.restore(old, "prod", RestoreMode.Replace) as RestoreBackupResult.RestoreComplete
+
+        val restoredPlan = db.dcaPlanDao().getAllPlansOnce().single()
+        assertEquals(PlanType.DCA, restoredPlan.planType)
+        val tx = db.transactionDao().getTransactionsByPlanSync(restoredPlan.id).single()
+        assertEquals(PurchaseTrigger.SCHEDULED, tx.trigger)
+        assertFalse(tx.isManualEntry)
+    }
+
+    private suspend fun seedRegularAndManual(): Long {
+        val connectionId = db.exchangeConnectionDao().insert(ExchangeConnectionEntity(exchange = Exchange.COINMATE))
+        val planId = db.dcaPlanDao().insertPlan(plan(connectionId, "Prodej", 0))
+        val base = TransactionEntity(
+            planId = planId, exchange = Exchange.COINMATE, connectionId = connectionId,
+            crypto = "BTC", fiat = "CZK", fiatAmount = BigDecimal("150"),
+            cryptoAmount = BigDecimal("0.0001"), price = BigDecimal("1500000"),
+            fee = BigDecimal.ZERO, status = TransactionStatus.COMPLETED
+        )
+        db.transactionDao().insertTransaction(base.copy(exchangeOrderId = "regular"))
+        db.transactionDao().insertTransaction(base.copy(
+            exchangeOrderId = null, isManualEntry = true, cryptoAmount = BigDecimal("0.5"),
+            price = BigDecimal("1000000"), executedAt = Instant.parse("2025-03-01T10:15:30.123Z")
+        ))
+        return planId
+    }
+
+    @Test
+    fun `backup with only manual entries`() = runTest {
+        seedRegularAndManual()
+
+        val backup = collector.collect(BackupExportOptions(includeTransactions = false, includeManualEntries = true))
+
+        assertEquals(listOf(true), backup.transactions.map { it.isManualEntry })
+        assertEquals(1, db.transactionDao().getManualEntryCount())
+    }
+
+    @Test
+    fun `manual entries off excludes them`() = runTest {
+        seedRegularAndManual()
+
+        val backup = collector.collect(BackupExportOptions(includeTransactions = true, includeManualEntries = false))
+
+        assertEquals(listOf("regular"), backup.transactions.map { it.exchangeOrderId })
+    }
+
+    @Test
+    fun `restoring the same backup twice does not duplicate manual entries`() = runTest {
+        val planId = seedRegularAndManual()
+        val backup = collector.collect(BackupExportOptions(includeTransactions = false, includeManualEntries = true))
+
+        repeat(2) {
+            importer.restore(backup, "prod", RestoreMode.Merge) as RestoreBackupResult.RestoreComplete
+        }
+
+        assertEquals(1, db.transactionDao().getManualEntriesForPlan(planId).size)
     }
 
     private fun plan(connectionId: Long, name: String, displayOrder: Int) = DcaPlanEntity(

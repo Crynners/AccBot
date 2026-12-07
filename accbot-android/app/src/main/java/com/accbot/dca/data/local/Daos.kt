@@ -42,13 +42,13 @@ interface DcaPlanDao {
     @Query("SELECT * FROM dca_plans ORDER BY displayOrder ASC, createdAt DESC")
     fun getAllPlans(): Flow<List<DcaPlanEntity>>
 
-    @Query("SELECT * FROM dca_plans WHERE isEnabled = 1")
+    @Query("SELECT * FROM dca_plans WHERE isEnabled = 1 AND planType = 'DCA'")
     suspend fun getEnabledPlans(): List<DcaPlanEntity>
 
     /** Earliest due time of plans that can run; a plan waiting for a purchase review is skipped. */
     @Query("""
         SELECT MIN(nextExecutionAt) FROM dca_plans
-        WHERE isEnabled = 1 AND NOT EXISTS (
+        WHERE isEnabled = 1 AND planType = 'DCA' AND NOT EXISTS (
             SELECT 1 FROM transactions WHERE planId = dca_plans.id AND side = 'BUY'
               AND status = 'PENDING' AND (exchangeOrderId IS NULL OR exchangeOrderId = '')
         )
@@ -181,12 +181,13 @@ interface TransactionDao {
     """)
     suspend fun hasUnidentifiedBuy(planId: Long): Boolean
 
-    /** Latest filled purchase of every plan (one row per plan that has any). */
+    /** Latest filled purchase of every plan (one row per plan that has any); manual entries are not purchases. */
     @Query("""
-        SELECT * FROM transactions t WHERE t.side = 'BUY' AND t.status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED')
+        SELECT * FROM transactions t WHERE t.side = 'BUY' AND t.isManualEntry = 0
+            AND t.status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED')
             AND t.executedAt = (
                 SELECT MAX(t2.executedAt) FROM transactions t2 WHERE t2.planId = t.planId AND t2.side = 'BUY'
-                    AND t2.status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED')
+                    AND t2.isManualEntry = 0 AND t2.status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED')
             )
     """)
     fun observeLatestConfirmedPurchasePerPlan(): Flow<List<TransactionEntity>>
@@ -405,12 +406,41 @@ interface TransactionDao {
     suspend fun getExchangeOrderIdsByConnection(connectionId: Long): List<String>
 
     /**
-     * Number of completed BUY transactions for a plan executed at or after [since].
-     * Used by the runaway circuit breaker - counts real spend, including buys recovered
-     * via reconciliation, so it reflects what actually hit the exchange.
+     * Number of completed BUY exchange orders (scheduled and manual) for a plan executed at or
+     * after [since]. Used by the breaker for unconfirmed manual runs - counts real spend,
+     * including buys recovered via reconciliation, so it reflects what actually hit the
+     * exchange. Hand-entered rows are excluded (no exchange order behind them).
      */
-    @Query("SELECT COUNT(*) FROM transactions WHERE planId = :planId AND side = 'BUY' AND status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED') AND executedAt >= :since")
+    @Query("SELECT COUNT(*) FROM transactions WHERE planId = :planId AND side = 'BUY' AND status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED') AND isManualEntry = 0 AND executedAt >= :since")
     fun countCompletedBuysSinceSync(planId: Long, since: Instant): Int
+
+    /**
+     * Like [countCompletedBuysSinceSync] but only scheduled (automatic) buys. Used by the
+     * runaway circuit breaker for automatic runs, so user-confirmed manual buys never pause
+     * the plan. `trigger` is quoted because TRIGGER is an SQL keyword.
+     */
+    @Query("SELECT COUNT(*) FROM transactions WHERE planId = :planId AND side = 'BUY' AND status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED') AND `trigger` = 'SCHEDULED' AND isManualEntry = 0 AND executedAt >= :since")
+    fun countCompletedScheduledBuysSinceSync(planId: Long, since: Instant): Int
+
+    /** Suspend variant of [countCompletedBuysSinceSync] for the UI (Buy now confirmation). */
+    @Query("SELECT COUNT(*) FROM transactions WHERE planId = :planId AND side = 'BUY' AND status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED') AND isManualEntry = 0 AND executedAt >= :since")
+    suspend fun countCompletedBuysSince(planId: Long, since: Instant): Int
+
+    /** Fiat spent by the buys counted in [countCompletedBuysSince]; null when there are none. */
+    @Query("SELECT CAST(SUM(CAST(fiatAmount AS REAL)) AS TEXT) FROM transactions WHERE planId = :planId AND side = 'BUY' AND status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED') AND isManualEntry = 0 AND executedAt >= :since")
+    suspend fun sumCompletedBuysFiatSince(planId: Long, since: Instant): BigDecimal?
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE isManualEntry = 1")
+    suspend fun getManualEntryCount(): Int
+
+    @Query("SELECT * FROM transactions WHERE planId = :planId AND isManualEntry = 1 AND executedAt = :executedAt")
+    suspend fun findManualEntries(planId: Long, executedAt: Instant): List<TransactionEntity>
+
+    @Query("SELECT * FROM transactions WHERE planId = :planId AND isManualEntry = 1 ORDER BY executedAt DESC")
+    suspend fun getManualEntriesForPlan(planId: Long): List<TransactionEntity>
+
+    @Query("SELECT * FROM transactions WHERE planId = :planId AND isManualEntry = 1 ORDER BY executedAt DESC")
+    fun observeManualEntriesForPlan(planId: Long): Flow<List<TransactionEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransaction(transaction: TransactionEntity): Long
@@ -427,7 +457,8 @@ interface TransactionDao {
     @Query("DELETE FROM transactions WHERE id = :id AND status NOT IN ('PENDING', 'PARTIAL')")
     suspend fun deleteClosedTransaction(id: Long)
 
-    @Query("DELETE FROM transactions WHERE planId = :planId AND status NOT IN ('PENDING', 'PARTIAL')")
+    // Manual entries are kept: they have no exchange order and a re-import cannot restore them.
+    @Query("DELETE FROM transactions WHERE planId = :planId AND isManualEntry = 0 AND status NOT IN ('PENDING', 'PARTIAL')")
     suspend fun deleteClosedTransactionsByPlanId(planId: Long): Int
 
     @Query("DELETE FROM transactions WHERE status NOT IN ('PENDING', 'PARTIAL')")

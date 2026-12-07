@@ -16,10 +16,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.accbot.dca.R
 import com.accbot.dca.domain.model.PlanPnL
 import com.accbot.dca.presentation.ui.theme.Error
 import com.accbot.dca.presentation.ui.theme.successColor
@@ -52,7 +54,7 @@ fun PnLCard(
                 .padding(16.dp)
         ) {
             Text(
-                text = "P&L",
+                text = stringResource(R.string.pnl_card_title),
                 fontWeight = FontWeight.SemiBold,
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.semantics { heading() }
@@ -64,25 +66,25 @@ fun PnLCard(
             } else {
                 "${NumberFormatters.crypto(pnl.currentCryptoHeld)} $crypto"
             }
-            PnLRow(label = "Drzeno:", value = heldValue)
+            PnLRow(label = stringResource(R.string.pnl_card_held), value = heldValue)
 
             PnLRow(
-                label = "Prum. nakup:",
+                label = stringResource(R.string.pnl_card_avg_buy),
                 value = pnl.avgBuyPrice?.let { "${NumberFormatters.fiat(it)} $fiat" } ?: "-"
             )
 
             PnLRow(
-                label = "Realizovany:",
+                label = stringResource(R.string.pnl_card_realized),
                 value = formatOptionalPnL(pnl.realizedPnL, fiat),
                 color = colorForPnL(pnl.realizedPnL)
             )
             PnLRow(
-                label = "Nerealizovany:",
+                label = stringResource(R.string.pnl_card_unrealized),
                 value = formatOptionalPnL(pnl.unrealizedPnL, fiat),
                 color = colorForPnL(pnl.unrealizedPnL)
             )
             PnLRow(
-                label = "Net:",
+                label = stringResource(R.string.pnl_card_net),
                 value = formatOptionalPnL(pnl.netPnL, fiat),
                 color = colorForPnL(pnl.netPnL),
                 bold = true
@@ -96,7 +98,7 @@ fun PnLCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Cil: ${NumberFormatters.fiat(targetAmount)} $fiat (${(pnl.targetProgressPct * 100).toInt()}%)",
+                    text = stringResource(R.string.pnl_card_target, NumberFormatters.fiat(targetAmount), fiat, (pnl.targetProgressPct * 100).toInt()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
