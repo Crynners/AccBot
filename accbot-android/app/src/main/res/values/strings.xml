@@ -1325,4 +1325,23 @@
     <string name="plan_details_buy_now_title">Buy now?</string>
     <string name="plan_details_buy_now_message">AccBot sends a purchase of %2$s for %1$s to %3$s right away. The next purchase is then scheduled from the plan\'s frequency.</string>
     <string name="transaction_manual_entry_badge">Manual entry</string>
+    <string name="plan_type_sell_only_badge">Sell only</string>
+    <string name="dashboard_sell_only_held">Held: %1$s %2$s</string>
+    <string name="manual_entries_title">Manual entries</string>
+    <string name="manual_entry_add">Add manual entry</string>
+    <string name="manual_entry_edit">Edit manual entry</string>
+    <string name="manual_entry_hint">Fill in any two of price, amount and paid sum. The third one is calculated.</string>
+    <string name="manual_entry_price">Price per 1 %1$s</string>
+    <string name="manual_entry_amount">Amount %1$s</string>
+    <string name="manual_entry_paid">Paid %1$s</string>
+    <string name="manual_entry_date">Acquired on</string>
+    <string name="manual_entry_computed_hint">Calculated. Clear another field to change it.</string>
+    <string name="manual_entry_row_detail">%1$s %2$s at %3$s %4$s</string>
+    <string name="manual_entry_delete_title">Delete manual entry?</string>
+    <string name="manual_entry_delete_message">The entry is removed from the plan history and statistics.</string>
+    <string name="manual_entry_error_not_two_values">Fill in exactly two of the three values.</string>
+    <string name="manual_entry_error_not_positive">All values must be greater than zero.</string>
+    <string name="manual_entry_error_future_date">The date cannot be in the future.</string>
+    <string name="manual_entry_error_plan_not_found">The plan no longer exists.</string>
+    <string name="manual_entry_error_generic">The manual entry could not be saved.</string>
 </resources>

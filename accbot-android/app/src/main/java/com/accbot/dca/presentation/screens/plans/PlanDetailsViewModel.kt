@@ -20,6 +20,12 @@ import com.accbot.dca.domain.usecase.CalculatePlanPnLUseCase
 import com.accbot.dca.domain.usecase.CancelSellOrderUseCase
 import com.accbot.dca.domain.usecase.CheckManualBuyAllowanceUseCase
 import com.accbot.dca.domain.usecase.ManualBuyCheck
+import com.accbot.dca.domain.usecase.AddManualEntryUseCase
+import com.accbot.dca.domain.usecase.DeleteManualEntryUseCase
+import com.accbot.dca.domain.usecase.ManualEntryError
+import com.accbot.dca.domain.usecase.ManualEntryException
+import com.accbot.dca.domain.usecase.ManualEntryValues
+import com.accbot.dca.domain.usecase.UpdateManualEntryUseCase
 import com.accbot.dca.domain.usecase.ImportTradeHistoryUseCase
 import com.accbot.dca.domain.usecase.ResolvePendingTransactionsUseCase
 import com.accbot.dca.exchange.ExchangeApiFactory
@@ -94,7 +100,10 @@ class PlanDetailsViewModel @Inject constructor(
     private val calculatePlanPnLUseCase: CalculatePlanPnLUseCase,
     private val cancelSellOrderUseCase: CancelSellOrderUseCase,
     private val resolvePendingTransactionsUseCase: ResolvePendingTransactionsUseCase,
-    private val checkManualBuyAllowance: CheckManualBuyAllowanceUseCase
+    private val checkManualBuyAllowance: CheckManualBuyAllowanceUseCase,
+    private val addManualEntryUseCase: AddManualEntryUseCase,
+    private val updateManualEntryUseCase: UpdateManualEntryUseCase,
+    private val deleteManualEntryUseCase: DeleteManualEntryUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlanDetailsUiState())
@@ -105,6 +114,9 @@ class PlanDetailsViewModel @Inject constructor(
 
     private val _openSells = MutableStateFlow<List<Transaction>>(emptyList())
     val openSells: StateFlow<List<Transaction>> = _openSells.asStateFlow()
+
+    private val _manualEntries = MutableStateFlow<List<Transaction>>(emptyList())
+    val manualEntries: StateFlow<List<Transaction>> = _manualEntries.asStateFlow()
 
     private val _sellUiVisible = MutableStateFlow(false)
     val sellUiVisible: StateFlow<Boolean> = _sellUiVisible.asStateFlow()
@@ -118,6 +130,7 @@ class PlanDetailsViewModel @Inject constructor(
     private var planId: Long = 0
     private var transactionCollectionJob: Job? = null
     private var openSellsJob: Job? = null
+    private var manualEntriesJob: Job? = null
     private var priceJob: Job? = null
     private var balanceJob: Job? = null
 
@@ -125,6 +138,13 @@ class PlanDetailsViewModel @Inject constructor(
         this.planId = planId
         transactionCollectionJob?.cancel()
         openSellsJob?.cancel()
+        manualEntriesJob?.cancel()
+
+        manualEntriesJob = viewModelScope.launch {
+            transactionDao.observeManualEntriesForPlan(planId).collect { entities ->
+                _manualEntries.value = entities.map { it.toDomain() }
+            }
+        }
 
         // Observe open sells for the plan independently of the main transactions flow.
         openSellsJob = viewModelScope.launch {
@@ -389,6 +409,47 @@ class PlanDetailsViewModel @Inject constructor(
             val check = checkManualBuyAllowance(plan.id)
             _uiState.update { it.copy(buyNowConfirm = check) }
         }
+    }
+
+    /**
+     * Adds ([transactionId] null) or updates a manual entry. [onDone] gets null on success or a
+     * user-readable error message.
+     */
+    fun saveManualEntry(
+        transactionId: Long?,
+        values: ManualEntryValues,
+        acquiredAtMillis: Long,
+        onDone: (String?) -> Unit
+    ) {
+        viewModelScope.launch {
+            val acquiredAt = Instant.ofEpochMilli(acquiredAtMillis)
+            val result = if (transactionId == null) {
+                addManualEntryUseCase(planId, values, acquiredAt).map { }
+            } else {
+                updateManualEntryUseCase(transactionId, values, acquiredAt).map { }
+            }
+            onDone(result.exceptionOrNull()?.let(::manualEntryErrorMessage))
+        }
+    }
+
+    fun deleteManualEntry(transactionId: Long) {
+        viewModelScope.launch {
+            deleteManualEntryUseCase(transactionId).exceptionOrNull()?.let {
+                Log.e(TAG, "Failed to delete manual entry $transactionId", it)
+                _snackbar.emit(context.getString(R.string.manual_entry_error_generic))
+            }
+        }
+    }
+
+    private fun manualEntryErrorMessage(error: Throwable): String {
+        val res = when ((error as? ManualEntryException)?.error) {
+            ManualEntryError.NotTwoValues -> R.string.manual_entry_error_not_two_values
+            ManualEntryError.NotPositive -> R.string.manual_entry_error_not_positive
+            ManualEntryError.FutureDate -> R.string.manual_entry_error_future_date
+            ManualEntryError.PlanNotFound -> R.string.manual_entry_error_plan_not_found
+            null -> R.string.manual_entry_error_generic
+        }
+        return context.getString(res)
     }
 
     fun dismissBuyNow() {

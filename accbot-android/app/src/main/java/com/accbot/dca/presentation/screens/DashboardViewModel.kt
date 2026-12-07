@@ -15,6 +15,8 @@ import com.accbot.dca.data.local.UserPreferences
 import com.accbot.dca.data.local.WithdrawalThresholdDao
 import com.accbot.dca.data.local.toDomain
 import com.accbot.dca.domain.model.canBuy
+import com.accbot.dca.domain.model.PlanType
+import com.accbot.dca.domain.model.TransactionSide
 import com.accbot.dca.domain.model.Transaction
 import com.accbot.dca.data.remote.CryptoData
 import com.accbot.dca.data.remote.FearGreedData
@@ -76,6 +78,8 @@ data class DcaPlanWithBalance(
     val isOverWithdrawalThreshold: Boolean = false,
     val exchangeCryptoBalance: BigDecimal? = null,
     val accumulatedCrypto: BigDecimal? = null,
+    /** Crypto held by a SELL_ONLY plan (filled BUYs minus filled SELLs); null for other plans. */
+    val heldCrypto: BigDecimal? = null,
     val strategyMultiplier: StrategyMultiplierResult? = null,
     /** Connection name for display (empty if the connection has no custom name). */
     val connectionName: String = ""
@@ -395,9 +399,13 @@ class DashboardViewModel @Inject constructor(
                             BigDecimal(transactionDao.getAccumulatedCryptoByPlan(plan.id))
                         } catch (_: Exception) { null }
                     } else null
+                    val held = if (plan.planType == PlanType.SELL_ONLY) {
+                        try { heldCryptoOf(plan.id) } catch (_: Exception) { null }
+                    } else null
                     DcaPlanWithBalance(
                         plan = plan,
                         accumulatedCrypto = accumulated,
+                        heldCrypto = held,
                         connectionName = connectionNames[plan.connectionId] ?: ""
                     )
                 }
@@ -538,19 +546,26 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    private suspend fun heldCryptoOf(planId: Long): BigDecimal {
+        val filled = transactionDao.getTransactionsByPlanSync(planId).filter { it.status.hasFilledPortion }
+        return filled.filter { it.side == TransactionSide.BUY }.fold(BigDecimal.ZERO) { acc, tx -> acc + tx.cryptoAmount } -
+            filled.filter { it.side == TransactionSide.SELL }.fold(BigDecimal.ZERO) { acc, tx -> acc + tx.cryptoAmount }
+    }
+
     private suspend fun fetchBalancesForPlans(plans: List<DcaPlan>, isSandbox: Boolean) {
         val enabledPlans = plans.filter { it.isEnabled }
         if (enabledPlans.isEmpty()) return
 
         val thresholdDays = userPreferences.getLowBalanceThresholdDays()
         val existingAccumulated = _uiState.value.activePlans.associate { it.plan.id to it.accumulatedCrypto }
+        val existingHeld = _uiState.value.activePlans.associate { it.plan.id to it.heldCrypto }
 
         // Group by connection+fiat to avoid duplicate API calls. Each connection (envelope)
         // has independent balances even if two connections target the same exchange.
         val balanceCache = mutableMapOf<String, BigDecimal?>()
 
         val plansWithBalance = plans.map { plan ->
-            if (!plan.isEnabled) return@map DcaPlanWithBalance(plan = plan, accumulatedCrypto = existingAccumulated[plan.id])
+            if (!plan.isEnabled) return@map DcaPlanWithBalance(plan = plan, accumulatedCrypto = existingAccumulated[plan.id], heldCrypto = existingHeld[plan.id])
 
             val balanceKey = "${plan.connectionId}_${plan.fiat}"
             val balance = balanceCache.getOrPut(balanceKey) {
@@ -617,14 +632,16 @@ class DashboardViewModel @Inject constructor(
                     isLowBalance = remainingDaysVal < thresholdDays,
                     isOverWithdrawalThreshold = isOverThreshold,
                     exchangeCryptoBalance = exchangeCryptoBalance,
-                    accumulatedCrypto = existingAccumulated[plan.id]
+                    accumulatedCrypto = existingAccumulated[plan.id],
+                    heldCrypto = existingHeld[plan.id]
                 )
             } else {
                 DcaPlanWithBalance(
                     plan = plan,
                     isOverWithdrawalThreshold = isOverThreshold,
                     exchangeCryptoBalance = exchangeCryptoBalance,
-                    accumulatedCrypto = existingAccumulated[plan.id]
+                    accumulatedCrypto = existingAccumulated[plan.id],
+                    heldCrypto = existingHeld[plan.id]
                 )
             }
         }

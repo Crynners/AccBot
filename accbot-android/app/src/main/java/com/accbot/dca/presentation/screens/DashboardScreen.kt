@@ -66,6 +66,7 @@ import com.accbot.dca.data.remote.CryptoData
 import com.accbot.dca.data.remote.FearGreedData
 import com.accbot.dca.domain.model.canBuy
 import com.accbot.dca.domain.model.DcaFrequency
+import com.accbot.dca.domain.model.PlanType
 import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.Transaction
 import com.accbot.dca.domain.util.CronUtils
@@ -911,6 +912,7 @@ internal fun DcaPlanCard(
         )
     }
     // Keep references fresh so pointerInput(Unit) always calls the latest lambdas
+    val sellOnly = plan.planType == PlanType.SELL_ONLY
     val currentOnDragStart by rememberUpdatedState(onDragStart)
     val currentOnDrag by rememberUpdatedState(onDrag)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
@@ -1023,11 +1025,31 @@ internal fun DcaPlanCard(
                     } else {
                         "${plan.amount} ${plan.fiat} • $frequencyText"
                     }
-                    Text(
-                        text = amountText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    if (sellOnly) {
+                        Text(
+                            text = stringResource(R.string.plan_type_sell_only_badge),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentCol
+                        )
+                        planWithBalance.heldCrypto?.let { held ->
+                            Text(
+                                text = stringResource(
+                                    R.string.dashboard_sell_only_held,
+                                    NumberFormatters.crypto(held),
+                                    plan.crypto
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = amountText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Text(
                         // Render connection name as suffix when present (Phase 8 multi-connection)
                         text = if (planWithBalance.connectionName.isNotBlank())
@@ -1069,14 +1091,14 @@ internal fun DcaPlanCard(
                                 fontWeight = FontWeight.Medium
                             )
                         }
-                    } else if (!plan.isEnabled) {
+                    } else if (!sellOnly && !plan.isEnabled) {
                         Text(
                             text = stringResource(R.string.dashboard_plan_paused),
                             style = MaterialTheme.typography.bodySmall,
                             color = Warning,
                             fontWeight = FontWeight.Medium
                         )
-                    } else if (plan.nextExecutionAt != null) {
+                    } else if (!sellOnly && plan.nextExecutionAt != null) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1121,7 +1143,7 @@ internal fun DcaPlanCard(
                         }
                     }
                     // Balance duration info
-                    if (plan.isEnabled && planWithBalance.remainingDays != null) {
+                    if (!sellOnly && plan.isEnabled && planWithBalance.remainingDays != null) {
                         val balanceColor = if (planWithBalance.isLowBalance) Warning else MaterialTheme.colorScheme.onSurfaceVariant
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1214,7 +1236,7 @@ internal fun DcaPlanCard(
                     }
                 }
             }
-            Column(
+            if (!sellOnly) Column(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Switch(

@@ -1343,4 +1343,23 @@
     <string name="plan_details_buy_now_title">Koupit teď?</string>
     <string name="plan_details_buy_now_message">AccBot hned odešle na %3$s nákup %2$s za %1$s. Další nákup se pak naplánuje podle frekvence plánu.</string>
     <string name="transaction_manual_entry_badge">Ruční záznam</string>
+    <string name="plan_type_sell_only_badge">Jen prodej</string>
+    <string name="dashboard_sell_only_held">Drženo: %1$s %2$s</string>
+    <string name="manual_entries_title">Ruční záznamy</string>
+    <string name="manual_entry_add">Přidat ruční záznam</string>
+    <string name="manual_entry_edit">Upravit ruční záznam</string>
+    <string name="manual_entry_hint">Vyplňte libovolné dvě hodnoty z ceny, množství a zaplacené částky. Třetí se dopočítá.</string>
+    <string name="manual_entry_price">Cena za 1 %1$s</string>
+    <string name="manual_entry_amount">Množství %1$s</string>
+    <string name="manual_entry_paid">Zaplaceno %1$s</string>
+    <string name="manual_entry_date">Datum nabytí</string>
+    <string name="manual_entry_computed_hint">Dopočítáno. Pro změnu vymažte jiné pole.</string>
+    <string name="manual_entry_row_detail">%1$s %2$s za %3$s %4$s</string>
+    <string name="manual_entry_delete_title">Smazat ruční záznam?</string>
+    <string name="manual_entry_delete_message">Záznam zmizí z historie plánu i ze statistik.</string>
+    <string name="manual_entry_error_not_two_values">Vyplňte přesně dvě ze tří hodnot.</string>
+    <string name="manual_entry_error_not_positive">Všechny hodnoty musí být větší než nula.</string>
+    <string name="manual_entry_error_future_date">Datum nesmí být v budoucnosti.</string>
+    <string name="manual_entry_error_plan_not_found">Plán už neexistuje.</string>
+    <string name="manual_entry_error_generic">Ruční záznam se nepodařilo uložit.</string>
 </resources>

@@ -29,6 +29,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.accbot.dca.R
 import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.Exchange
+import com.accbot.dca.domain.model.PlanType
+import com.accbot.dca.domain.model.Transaction
 import com.accbot.dca.domain.model.TransactionStatus
 import com.accbot.dca.domain.model.supportsApiImport
 import com.accbot.dca.presentation.components.*
@@ -60,6 +62,9 @@ fun PlanDetailsScreen(
     val planPnL by viewModel.planPnL.collectAsStateWithLifecycle()
     val openSells by viewModel.openSells.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
+    val manualEntries by viewModel.manualEntries.collectAsStateWithLifecycle()
+    // null = closed; ManualEntryDialogTarget(null) = add; ManualEntryDialogTarget(tx) = edit
+    var manualEntryDialog by remember { mutableStateOf<ManualEntryDialogTarget?>(null) }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
@@ -93,6 +98,21 @@ fun PlanDetailsScreen(
 
     LaunchedEffect(Unit) {
         viewModel.snackbar.collect { msg -> snackbarHostState.showSnackbar(msg) }
+    }
+
+    manualEntryDialog?.let { target ->
+        uiState.plan?.let { dialogPlan ->
+            ManualEntryDialog(
+                crypto = dialogPlan.crypto,
+                fiat = dialogPlan.fiat,
+                entry = target.entry,
+                onSave = { values, millis, onResult ->
+                    viewModel.saveManualEntry(target.entry?.id, values, millis, onResult)
+                },
+                onDelete = { viewModel.deleteManualEntry(it.id) },
+                onDismiss = { manualEntryDialog = null }
+            )
+        }
     }
 
     if (sellWizardOpen) {
@@ -311,6 +331,7 @@ fun PlanDetailsScreen(
             if (barPlan != null) {
                 PlanActionBar(
                     isEnabled = barPlan.isEnabled,
+                    sellOnly = barPlan.planType == PlanType.SELL_ONLY,
                     showSell = sellUiVisible,
                     sellEnabled = (planPnL?.currentCryptoHeld ?: BigDecimal.ZERO) > BigDecimal.ZERO,
                     onToggle = { viewModel.togglePlanEnabled() },
@@ -656,11 +677,13 @@ fun PlanDetailsScreen(
                                         value = frequencyDisplayText
                                     )
 
-                                    PlanConfigRow(
-                                        icon = Icons.Default.Timer,
-                                        label = stringResource(R.string.plan_details_next_execution),
-                                        value = uiState.timeUntilNextExecution
-                                    )
+                                    if (plan.planType != PlanType.SELL_ONLY) {
+                                        PlanConfigRow(
+                                            icon = Icons.Default.Timer,
+                                            label = stringResource(R.string.plan_details_next_execution),
+                                            value = uiState.timeUntilNextExecution
+                                        )
+                                    }
 
                                     // Strategy (merged from separate card)
                                     HorizontalDivider()
@@ -845,6 +868,30 @@ fun PlanDetailsScreen(
                             }
                         }
 
+                    }
+
+                    // 4b. Manual entries (opening positions)
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.manual_entries_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                            TextButton(onClick = { manualEntryDialog = ManualEntryDialogTarget(null) }) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.manual_entry_add))
+                            }
+                        }
+                    }
+                    items(manualEntries, key = { "manual-${it.id}" }) { entry ->
+                        ManualEntryRow(entry = entry, onClick = { manualEntryDialog = ManualEntryDialogTarget(entry) })
                     }
 
                     // 5. Transactions section (with Import API in header)
@@ -1080,10 +1127,53 @@ private fun CompactStat(
     }
 }
 
+private data class ManualEntryDialogTarget(val entry: Transaction?)
+
+@Composable
+private fun ManualEntryRow(entry: Transaction, onClick: () -> Unit) {
+    val dateText = remember(entry.executedAt) {
+        java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
+            .withZone(java.time.ZoneId.systemDefault())
+            .format(entry.executedAt)
+    }
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = dateText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(
+                    text = stringResource(
+                        R.string.manual_entry_row_detail,
+                        NumberFormatters.crypto(entry.cryptoAmount),
+                        entry.crypto,
+                        NumberFormatters.fiat(entry.price),
+                        entry.fiat
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = "${NumberFormatters.fiat(entry.fiatAmount)} ${entry.fiat}",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
 /** Sticky actions of a plan, always reachable without scrolling past stats and history. */
 @Composable
 private fun PlanActionBar(
     isEnabled: Boolean,
+    sellOnly: Boolean,
     showSell: Boolean,
     sellEnabled: Boolean,
     onToggle: () -> Unit,
@@ -1098,7 +1188,7 @@ private fun PlanActionBar(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedButton(onClick = onToggle, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
+            if (!sellOnly) OutlinedButton(onClick = onToggle, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) {
                 Icon(
                     imageVector = if (isEnabled) Icons.Default.Pause else Icons.Default.PlayArrow,
                     contentDescription = null,
@@ -1110,7 +1200,7 @@ private fun PlanActionBar(
                     maxLines = 1
                 )
             }
-            FilledTonalButton(
+            if (!sellOnly) FilledTonalButton(
                 onClick = onBuyNow,
                 enabled = isEnabled,
                 modifier = Modifier.weight(1f),
