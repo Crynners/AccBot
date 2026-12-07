@@ -1344,4 +1344,8 @@
     <string name="manual_entry_error_future_date">The date cannot be in the future.</string>
     <string name="manual_entry_error_plan_not_found">The plan no longer exists.</string>
     <string name="manual_entry_error_generic">The manual entry could not be saved.</string>
+    <string name="plan_type_dca">DCA plan</string>
+    <string name="plan_type_sell_only">Sell only</string>
+    <string name="plan_type_sell_only_hint">For crypto you already hold on this account. AccBot never buys with this plan.</string>
+    <string name="plan_opening_position_title">Opening position</string>
 </resources>

@@ -324,7 +324,13 @@ fun AddPlanScreen(
                     errorMessage = uiState.errorMessage,
                     showSellSection = uiState.tradingEnabled,
                     onAllowSellsChanged = viewModel.planForm::setAllowSells,
-                    onTargetProfitAmountChanged = viewModel.planForm::setTargetProfitAmount
+                    onTargetProfitAmountChanged = viewModel.planForm::setTargetProfitAmount,
+                    onPlanTypeSelected = viewModel.planForm::setPlanType,
+                    showOpeningPosition = true,
+                    onManualPriceChanged = viewModel.planForm::setManualPrice,
+                    onManualCryptoChanged = viewModel.planForm::setManualCrypto,
+                    onManualFiatChanged = viewModel.planForm::setManualFiat,
+                    onManualDateChanged = viewModel.planForm::setManualDate
                 )
 
                 // Create Button

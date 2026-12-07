@@ -7,7 +7,10 @@ import com.accbot.dca.data.local.DcaPlanDao
 import com.accbot.dca.data.local.UserPreferences
 import com.accbot.dca.data.repository.ExchangeConnectionRepository
 import com.accbot.dca.domain.model.DcaFrequency
+import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.Exchange
+import com.accbot.dca.domain.model.PlanType
+import com.accbot.dca.domain.usecase.AddManualEntryUseCase
 import com.accbot.dca.domain.model.supportsApiImport
 import com.accbot.dca.domain.usecase.CalculateMonthlyCostUseCase
 import com.accbot.dca.domain.usecase.CreateDcaPlanUseCase
@@ -22,6 +25,7 @@ import androidx.compose.runtime.Immutable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.time.Instant
 import javax.inject.Inject
 
 @Immutable
@@ -65,6 +69,7 @@ class AddPlanViewModel @Inject constructor(
     private val credentialsStore: CredentialsStore,
     private val validateAndSaveCredentialsUseCase: ValidateAndSaveCredentialsUseCase,
     private val createDcaPlanUseCase: CreateDcaPlanUseCase,
+    private val addManualEntryUseCase: AddManualEntryUseCase,
     private val userPreferences: UserPreferences,
     private val connectionRepository: ExchangeConnectionRepository,
     private val dcaPlanDao: DcaPlanDao,
@@ -153,6 +158,42 @@ class AddPlanViewModel @Inject constructor(
                         }
                         is CredentialValidationResult.Success -> result.connectionId
                     }
+                }
+
+                if (form.planType == PlanType.SELL_ONLY) {
+                    val values = form.manualEntry.computed()
+                    val acquiredAtMillis = form.manualEntry.acquiredAtMillis
+                    if (values == null || acquiredAtMillis == null) {
+                        _localState.update { it.copy(isLoading = false, errorMessage = "Opening position is incomplete") }
+                        return@launch
+                    }
+                    val planId = createDcaPlanUseCase.execute(
+                        exchange = exchange,
+                        connectionId = targetConnectionId,
+                        crypto = form.selectedCrypto,
+                        fiat = form.selectedFiat,
+                        amount = java.math.BigDecimal.ZERO,
+                        frequency = DcaFrequency.DAILY,
+                        cronExpression = null,
+                        strategy = DcaStrategy.Classic,
+                        name = form.name.trim(),
+                        allowSells = true,
+                        targetProfitAmount = form.targetProfitAmount.trim().takeIf { it.isNotEmpty() }?.toBigDecimalOrNull(),
+                        planType = PlanType.SELL_ONLY
+                    )
+                    val entry = addManualEntryUseCase(planId, values, Instant.ofEpochMilli(acquiredAtMillis))
+                    if (entry.isFailure) {
+                        // Never leave a SELL_ONLY plan without its opening position.
+                        dcaPlanDao.deletePlanById(planId)
+                        _localState.update {
+                            it.copy(isLoading = false, errorMessage = entry.exceptionOrNull()?.message ?: "Failed to save opening position")
+                        }
+                        return@launch
+                    }
+                    userPreferences.setTradingEnabled(true)
+                    // No automatic import dialog: the user can start an import from the plan detail.
+                    _localState.update { it.copy(isLoading = false, isSuccess = true) }
+                    return@launch
                 }
 
                 val tradingGloballyEnabled = userPreferences.isTradingEnabled()

@@ -9,6 +9,7 @@ import com.accbot.dca.data.local.TransactionDao
 import com.accbot.dca.domain.model.DcaFrequency
 import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.Exchange
+import com.accbot.dca.domain.model.PlanType
 import com.accbot.dca.domain.usecase.CalculateMonthlyCostUseCase
 import com.accbot.dca.domain.util.CronUtils
 import com.accbot.dca.data.local.UserPreferences
@@ -54,7 +55,9 @@ data class EditPlanUiState(
     val error: String? = null
 ) {
     val isValid: Boolean
-        get() = planForm.isFormValid
+        // A SELL_ONLY plan has no amount/schedule to edit and its opening position is a transaction.
+        get() = if (planForm.planType == PlanType.SELL_ONLY) planForm.targetProfitAmountError == null
+            else planForm.isFormValid
 }
 
 @HiltViewModel
@@ -172,7 +175,8 @@ class EditPlanViewModel @Inject constructor(
                     withdrawalAddress = plan.withdrawalAddress ?: "",
                     targetAmount = plan.targetAmount?.toPlainString() ?: "",
                     allowSells = plan.allowSells,
-                    targetProfitAmount = plan.targetProfitAmount?.toPlainString() ?: ""
+                    targetProfitAmount = plan.targetProfitAmount?.toPlainString() ?: "",
+                    planType = plan.planType
                 )
 
                 // Snapshot the original form state for change tracking
@@ -196,8 +200,9 @@ class EditPlanViewModel @Inject constructor(
         // Guard against concurrent saves
         if (state.isSaving) return
 
-        val amount = form.amount.toBigDecimalOrNull()
-        if (amount == null || amount <= BigDecimal.ZERO) {
+        val sellOnly = plan.planType == PlanType.SELL_ONLY
+        val amount = if (sellOnly) plan.amount else form.amount.toBigDecimalOrNull()
+        if (amount == null || (!sellOnly && amount <= BigDecimal.ZERO)) {
             _localState.update { it.copy(error = "Please enter a valid amount") }
             return
         }
@@ -235,7 +240,7 @@ class EditPlanViewModel @Inject constructor(
                 }
 
                 val tradingGloballyEnabled = userPreferences.isTradingEnabled()
-                val allowSells = tradingGloballyEnabled && form.allowSells
+                val allowSells = sellOnly || (tradingGloballyEnabled && form.allowSells)
                 val targetProfit = if (allowSells) {
                     form.targetProfitAmount.trim().takeIf { it.isNotEmpty() }?.toBigDecimalOrNull()
                 } else null

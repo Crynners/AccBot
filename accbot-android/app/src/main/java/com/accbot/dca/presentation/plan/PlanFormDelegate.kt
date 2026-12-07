@@ -4,6 +4,8 @@ import androidx.compose.runtime.Immutable
 import com.accbot.dca.domain.model.DcaFrequency
 import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.Exchange
+import com.accbot.dca.domain.model.PlanType
+import com.accbot.dca.presentation.components.ManualEntryFormState
 import com.accbot.dca.domain.usecase.CalculateMonthlyCostUseCase
 import com.accbot.dca.domain.util.CronUtils
 import com.accbot.dca.domain.util.CryptoAddressValidator
@@ -39,7 +41,10 @@ data class PlanFormState(
     // Sell-extension (opt-in, gated by global tradingEnabled in the hosting screen)
     val allowSells: Boolean = false,
     val targetProfitAmount: String = "",
-    val targetProfitAmountError: String? = null
+    val targetProfitAmountError: String? = null,
+    // Plan type (fixed after creation) and the opening position of a SELL_ONLY plan
+    val planType: PlanType = PlanType.DCA,
+    val manualEntry: ManualEntryFormState = ManualEntryFormState()
 ) {
     val amountBelowMinimum: Boolean
         get() {
@@ -53,6 +58,12 @@ data class PlanFormState(
 
     val isFormValid: Boolean
         get() {
+            if (planType == PlanType.SELL_ONLY) {
+                // Amount / schedule do not apply; the opening position and a valid profit target do.
+                return manualEntry.computed() != null &&
+                    manualEntry.acquiredAtMillis != null &&
+                    targetProfitAmountError == null
+            }
             val amountValue = amount.toBigDecimalOrNull() ?: return false
             if (amountValue <= BigDecimal.ZERO) return false
             if (amountBelowMinimum) return false
@@ -160,6 +171,26 @@ class PlanFormDelegate(
         _state.update { it.copy(withdrawalAddress = address, addressError = addressError) }
     }
 
+    fun setPlanType(type: PlanType) {
+        _state.update { it.copy(planType = type) }
+    }
+
+    fun setManualPrice(value: String) {
+        _state.update { it.copy(manualEntry = it.manualEntry.copy(price = value)) }
+    }
+
+    fun setManualCrypto(value: String) {
+        _state.update { it.copy(manualEntry = it.manualEntry.copy(cryptoAmount = value)) }
+    }
+
+    fun setManualFiat(value: String) {
+        _state.update { it.copy(manualEntry = it.manualEntry.copy(fiatAmount = value)) }
+    }
+
+    fun setManualDate(millis: Long) {
+        _state.update { it.copy(manualEntry = it.manualEntry.copy(acquiredAtMillis = millis)) }
+    }
+
     fun setTargetAmount(value: String) {
         _state.update { it.copy(targetAmount = value) }
     }
@@ -210,7 +241,8 @@ class PlanFormDelegate(
         withdrawalAddress: String,
         targetAmount: String,
         allowSells: Boolean = false,
-        targetProfitAmount: String = ""
+        targetProfitAmount: String = "",
+        planType: PlanType = PlanType.DCA
     ) {
         currentExchange = exchange
         val cronDesc = if (cronExpression.isNotBlank()) CronUtils.describeCron(cronExpression) else null
@@ -228,7 +260,8 @@ class PlanFormDelegate(
                 withdrawalAddress = withdrawalAddress,
                 targetAmount = targetAmount,
                 allowSells = allowSells,
-                targetProfitAmount = targetProfitAmount
+                targetProfitAmount = targetProfitAmount,
+                planType = planType
             )
         }
         updateMinOrderSize()

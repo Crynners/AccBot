@@ -1362,4 +1362,8 @@
     <string name="manual_entry_error_future_date">Datum nesmí být v budoucnosti.</string>
     <string name="manual_entry_error_plan_not_found">Plán už neexistuje.</string>
     <string name="manual_entry_error_generic">Ruční záznam se nepodařilo uložit.</string>
+    <string name="plan_type_dca">DCA plán</string>
+    <string name="plan_type_sell_only">Jen prodej</string>
+    <string name="plan_type_sell_only_hint">Pro krypto, které už na tomto účtu máš. AccBot s tímto plánem nikdy nenakupuje.</string>
+    <string name="plan_opening_position_title">Počáteční stav</string>
 </resources>
