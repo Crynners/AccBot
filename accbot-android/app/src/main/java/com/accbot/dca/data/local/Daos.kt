@@ -405,12 +405,29 @@ interface TransactionDao {
     suspend fun getExchangeOrderIdsByConnection(connectionId: Long): List<String>
 
     /**
-     * Number of completed BUY transactions for a plan executed at or after [since].
-     * Used by the runaway circuit breaker - counts real spend, including buys recovered
-     * via reconciliation, so it reflects what actually hit the exchange.
+     * Number of completed BUY exchange orders (scheduled and manual) for a plan executed at or
+     * after [since]. Used by the breaker for unconfirmed manual runs - counts real spend,
+     * including buys recovered via reconciliation, so it reflects what actually hit the
+     * exchange. Hand-entered rows are excluded (no exchange order behind them).
      */
-    @Query("SELECT COUNT(*) FROM transactions WHERE planId = :planId AND side = 'BUY' AND status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED') AND executedAt >= :since")
+    @Query("SELECT COUNT(*) FROM transactions WHERE planId = :planId AND side = 'BUY' AND status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED') AND isManualEntry = 0 AND executedAt >= :since")
     fun countCompletedBuysSinceSync(planId: Long, since: Instant): Int
+
+    /**
+     * Like [countCompletedBuysSinceSync] but only scheduled (automatic) buys. Used by the
+     * runaway circuit breaker for automatic runs, so user-confirmed manual buys never pause
+     * the plan. `trigger` is quoted because TRIGGER is an SQL keyword.
+     */
+    @Query("SELECT COUNT(*) FROM transactions WHERE planId = :planId AND side = 'BUY' AND status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED') AND `trigger` = 'SCHEDULED' AND isManualEntry = 0 AND executedAt >= :since")
+    fun countCompletedScheduledBuysSinceSync(planId: Long, since: Instant): Int
+
+    /** Suspend variant of [countCompletedBuysSinceSync] for the UI (Buy now confirmation). */
+    @Query("SELECT COUNT(*) FROM transactions WHERE planId = :planId AND side = 'BUY' AND status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED') AND isManualEntry = 0 AND executedAt >= :since")
+    suspend fun countCompletedBuysSince(planId: Long, since: Instant): Int
+
+    /** Fiat spent by the buys counted in [countCompletedBuysSince]; null when there are none. */
+    @Query("SELECT CAST(SUM(CAST(fiatAmount AS REAL)) AS TEXT) FROM transactions WHERE planId = :planId AND side = 'BUY' AND status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED') AND isManualEntry = 0 AND executedAt >= :since")
+    suspend fun sumCompletedBuysFiatSince(planId: Long, since: Instant): BigDecimal?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransaction(transaction: TransactionEntity): Long

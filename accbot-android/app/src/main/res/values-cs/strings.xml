@@ -741,6 +741,7 @@
     <string name="exchange_connection_open_orders">Před odebráním připojení vyřešte jeho čekající příkazy.</string>
     <string name="transaction_purchase_order_unverified">ID příkazu se nepodařilo ověřit. Zkontrolujte, že jde o nákup tohoto páru z té doby.</string>
     <string name="notification_runaway_disabled">Plán pozastaven: zjištěno neobvykle mnoho nákupů. Zkontrolujte účet a po vyřešení plán znovu zapněte.</string>
+    <string name="notification_manual_buy_skipped">Nákup přeskočen: tento plán za posledních 24 hodin nakoupil neobvykle často. Pokud chceš přesto koupit, použij Koupit teď a potvrď to.</string>
     <string name="notification_low_balance_title">Nízký zůstatek na %1$s</string>
     <string name="notification_low_balance_text">%1$s %2$s zbývá pro DCA</string>
     <string name="notification_low_balance_less_1_day">&lt; 1 den</string>

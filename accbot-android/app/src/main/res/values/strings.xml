@@ -740,6 +740,7 @@
     <string name="exchange_connection_open_orders">Resolve pending orders for this connection before removing it.</string>
     <string name="transaction_purchase_order_unverified">The order ID could not be verified. Check that it is a purchase of this pair made at that time.</string>
     <string name="notification_runaway_disabled">Plan paused: an unusually high number of purchases was detected. Check your account and re-enable once resolved.</string>
+    <string name="notification_manual_buy_skipped">Purchase skipped: this plan already bought unusually often in the last 24 hours. Use Buy now and confirm to buy anyway.</string>
     <string name="notification_low_balance_title">Low balance on %1$s</string>
     <string name="notification_low_balance_text">%1$s of %2$s remaining for DCA</string>
     <string name="notification_low_balance_less_1_day">&lt; 1 day</string>

@@ -46,4 +46,103 @@ class BuySafetyPolicyTest {
         assertEquals(1, BuySafetyPolicy.expectedBuysPerDay(1440))  // daily
         assertEquals(1, BuySafetyPolicy.expectedBuysPerDay(0))     // guard against div-by-zero
     }
+
+    // --- Manual "Buy now" confirmation threshold (UI side) ---
+
+    @Test
+    fun `manual buy needs confirmation once the next buy would cross the limit`() {
+        assertTrue(BuySafetyPolicy.manualBuyNeedsConfirmation(buysLast24h = 4, expectedBuysPerDay = 1))
+        assertFalse(BuySafetyPolicy.manualBuyNeedsConfirmation(buysLast24h = 3, expectedBuysPerDay = 1))
+        assertFalse(BuySafetyPolicy.manualBuyNeedsConfirmation(buysLast24h = 9, expectedBuysPerDay = 6))
+        assertTrue(BuySafetyPolicy.manualBuyNeedsConfirmation(buysLast24h = 15, expectedBuysPerDay = 6))
+    }
+
+    // --- Worker gate: decide() ---
+
+    @Test
+    fun `automatic run counts only scheduled buys - manual buys never pause the plan`() {
+        // incident guard: 5 manual buys today on a daily plan must not disable the next scheduled buy
+        assertEquals(BuyGate.PROCEED, BuySafetyPolicy.decide(
+            isAutomatic = true, tokenAccepted = null,
+            scheduledBuys24h = 0, allBuys24h = 5, expectedPerDay = 1, repeatCount = 0
+        ))
+    }
+
+    @Test
+    fun `automatic run disables the plan when scheduled buys run away`() {
+        assertEquals(BuyGate.DISABLE_PLAN, BuySafetyPolicy.decide(
+            isAutomatic = true, tokenAccepted = null,
+            scheduledBuys24h = 7, allBuys24h = 7, expectedPerDay = 3, repeatCount = 0
+        ))
+        assertEquals(BuyGate.PROCEED, BuySafetyPolicy.decide(
+            isAutomatic = true, tokenAccepted = null,
+            scheduledBuys24h = 6, allBuys24h = 6, expectedPerDay = 3, repeatCount = 0
+        ))
+    }
+
+    @Test
+    fun `catch-up gets the repeat-count allowance on scheduled buys`() {
+        // expected 3 + repeat 2 = 5 -> cap max(10, 7) = 10
+        assertEquals(BuyGate.PROCEED, BuySafetyPolicy.decide(
+            isAutomatic = true, tokenAccepted = null,
+            scheduledBuys24h = 10, allBuys24h = 10, expectedPerDay = 3, repeatCount = 2
+        ))
+        assertEquals(BuyGate.DISABLE_PLAN, BuySafetyPolicy.decide(
+            isAutomatic = true, tokenAccepted = null,
+            scheduledBuys24h = 11, allBuys24h = 11, expectedPerDay = 3, repeatCount = 2
+        ))
+    }
+
+    @Test
+    fun `automatic run ignores any confirmation token`() {
+        assertEquals(BuyGate.DISABLE_PLAN, BuySafetyPolicy.decide(
+            isAutomatic = true, tokenAccepted = true,
+            scheduledBuys24h = 50, allBuys24h = 50, expectedPerDay = 1, repeatCount = 0
+        ))
+    }
+
+    @Test
+    fun `confirmed manual buy above the limit proceeds`() {
+        assertEquals(BuyGate.PROCEED, BuySafetyPolicy.decide(
+            isAutomatic = false, tokenAccepted = true,
+            scheduledBuys24h = 50, allBuys24h = 50, expectedPerDay = 1, repeatCount = 1
+        ))
+    }
+
+    @Test
+    fun `replayed confirmation token skips silently even under the limit`() {
+        assertEquals(BuyGate.SKIP_SILENTLY, BuySafetyPolicy.decide(
+            isAutomatic = false, tokenAccepted = false,
+            scheduledBuys24h = 0, allBuys24h = 0, expectedPerDay = 1, repeatCount = 1
+        ))
+        assertEquals(BuyGate.SKIP_SILENTLY, BuySafetyPolicy.decide(
+            isAutomatic = false, tokenAccepted = false,
+            scheduledBuys24h = 50, allBuys24h = 50, expectedPerDay = 1, repeatCount = 1
+        ))
+    }
+
+    @Test
+    fun `unconfirmed manual buy above the limit is skipped with a notice, never disables the plan`() {
+        // expected 1 + repeat 1 = 2 -> cap max(4, 4) = 4, counted over all exchange buys
+        assertEquals(BuyGate.PROCEED, BuySafetyPolicy.decide(
+            isAutomatic = false, tokenAccepted = null,
+            scheduledBuys24h = 0, allBuys24h = 4, expectedPerDay = 1, repeatCount = 1
+        ))
+        assertEquals(BuyGate.SKIP_AND_NOTIFY, BuySafetyPolicy.decide(
+            isAutomatic = false, tokenAccepted = null,
+            scheduledBuys24h = 0, allBuys24h = 5, expectedPerDay = 1, repeatCount = 1
+        ))
+        assertEquals(BuyGate.SKIP_AND_NOTIFY, BuySafetyPolicy.decide(
+            isAutomatic = false, tokenAccepted = null,
+            scheduledBuys24h = 50, allBuys24h = 50, expectedPerDay = 1, repeatCount = 1
+        ))
+    }
+
+    @Test
+    fun `unconfirmed manual buy counts all exchange buys, not just scheduled`() {
+        assertEquals(BuyGate.PROCEED, BuySafetyPolicy.decide(
+            isAutomatic = false, tokenAccepted = null,
+            scheduledBuys24h = 99, allBuys24h = 0, expectedPerDay = 1, repeatCount = 1
+        ))
+    }
 }

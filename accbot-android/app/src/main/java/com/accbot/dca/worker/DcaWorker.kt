@@ -9,13 +9,16 @@ import com.accbot.dca.data.local.DcaDatabase
 import com.accbot.dca.data.local.CredentialsStore
 import com.accbot.dca.data.local.NotificationTemplateArgs
 import com.accbot.dca.data.local.DcaPlanEntity
+import com.accbot.dca.data.local.ManualBuyTokenStore
 import com.accbot.dca.data.local.TransactionEntity
 import com.accbot.dca.data.local.UserPreferences
 import com.accbot.dca.domain.model.DcaResult
 import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.HistoricalTrade
+import com.accbot.dca.domain.model.PurchaseTrigger
 import com.accbot.dca.domain.model.TransactionStatus
 import com.accbot.dca.domain.util.CronUtils
+import com.accbot.dca.domain.usecase.BuyGate
 import com.accbot.dca.domain.usecase.BuySafetyPolicy
 import com.accbot.dca.domain.usecase.CalculateStrategyMultiplierUseCase
 import com.accbot.dca.domain.usecase.ReconcileRecentBuyUseCase
@@ -56,6 +59,8 @@ class DcaWorker @AssistedInject constructor(
     private val minOrderSizeRepository: MinOrderSizeRepository
 ) : CoroutineWorker(context, workerParams) {
 
+    private val manualBuyTokenStore by lazy { ManualBuyTokenStore(context) }
+
     override suspend fun doWork(): Result = purchaseLock.withLock { executePurchases() }
 
     private suspend fun executePurchases(): Result {
@@ -84,6 +89,9 @@ class DcaWorker @AssistedInject constructor(
         val isCatchUp = forceRun && forcePlanId > 0 &&
             (repeatCount > 1 || inputData.getBoolean(KEY_CATCH_UP, false))
         if (forceRun && requestedAt == Instant.EPOCH && runAttemptCount > 0) return Result.failure()
+        // One-time confirmation of a manual buy above the safety limit (runPlan only).
+        val confirmToken = inputData.getString(KEY_CONFIRM_TOKEN)?.takeIf { it.isNotBlank() }
+        val trigger = if (forceRun && !isCatchUp) PurchaseTrigger.MANUAL else PurchaseTrigger.SCHEDULED
         val totalIterations = if (isCatchUp) {
             val remaining = database.dcaPlanDao().getPlanById(forcePlanId)?.missedPurchaseCount ?: 0
             minOf(repeatCount, remaining)
@@ -204,7 +212,8 @@ class DcaWorker @AssistedInject constructor(
                                 fee = BigDecimal.ZERO,
                                 status = TransactionStatus.FAILED,
                                 errorMessage = "Amount $purchaseAmount ${plan.fiat} below minimum $minOrderSize ${plan.fiat}",
-                                executedAt = Instant.now()
+                                executedAt = Instant.now(),
+                                trigger = trigger
                             )
                             database.runInTransaction {
                                 database.transactionDao().insertTransactionSync(transaction)
@@ -229,29 +238,72 @@ class DcaWorker @AssistedInject constructor(
                     }
 
                     // Circuit breaker: if this plan has already bought far more than its schedule
-                    // allows in the last 24h, something is wrong - auto-disable instead of continuing
-                    // to spend. Counts reconciled buys too, so it reflects real exchange spend.
-                    // Forced runs (run-now / catch-up) are user-initiated and may legitimately
-                    // exceed the schedule, so they get a wider allowance (+repeatCount) instead
-                    // of bypassing the breaker - a replayed or duplicated force run must still
-                    // be bounded.
-                    val buysLast24h = database.transactionDao()
-                        .countCompletedBuysSinceSync(plan.id, now.minus(Duration.ofHours(24)))
+                    // allows in the last 24h, something is wrong - stop instead of continuing to
+                    // spend. Counts reconciled buys too, so it reflects real exchange spend.
+                    //  - Automatic runs and catch-up count only scheduled buys (manual buys never
+                    //    pause the plan) and auto-disable the plan when tripped. Catch-up gets a
+                    //    wider allowance (+repeatCount) instead of bypassing the breaker.
+                    //  - Manual runs with a confirmation token skip the breaker, but the token is
+                    //    consumed here, before the order is sent: a replayed job finds it used
+                    //    and buys nothing. At most one buy per confirmation.
+                    //  - Manual runs without a token count all exchange buys (+repeatCount) and
+                    //    only skip the buy when tripped; the plan stays enabled.
+                    val isAutomatic = !forceRun || isCatchUp
+                    val since24h = now.minus(Duration.ofHours(24))
+                    val tokenAccepted = if (isAutomatic || confirmToken == null) null else {
+                        // A request older than the token memory could outlive its own record.
+                        requestedAt.isAfter(now.minus(ManualBuyTokenStore.TOKEN_TTL)) &&
+                            manualBuyTokenStore.consume(confirmToken, now)
+                    }
+                    val scheduledBuys24h = if (isAutomatic) {
+                        database.transactionDao().countCompletedScheduledBuysSinceSync(plan.id, since24h)
+                    } else 0
+                    val allBuys24h = if (!isAutomatic && tokenAccepted == null) {
+                        database.transactionDao().countCompletedBuysSinceSync(plan.id, since24h)
+                    } else 0
                     val expectedPerDay = BuySafetyPolicy.expectedBuysPerDay(effectiveIntervalMinutes(plan))
-                    val allowedPerDay = if (forceRun) expectedPerDay + repeatCount else expectedPerDay
-                    if (BuySafetyPolicy.isRunaway(buysLast24h, allowedPerDay)) {
-                        Log.e(TAG, "Plan ${plan.id} runaway detected ($buysLast24h buys/24h, allowed ~$allowedPerDay) - auto-disabling")
-                        database.dcaPlanDao().setEnabled(plan.id, false)
-                        notificationService.showErrorNotification(
-                            planId = plan.id,
-                            exchange = plan.exchange,
-                            connectionId = plan.connectionId,
-                            templateArgs = NotificationTemplateArgs.Error(
-                                crypto = plan.crypto,
-                                errorMessage = context.getString(R.string.notification_runaway_disabled)
+                    val allowance = if (forceRun) repeatCount else 0
+                    val gate = BuySafetyPolicy.decide(
+                        isAutomatic = isAutomatic,
+                        tokenAccepted = tokenAccepted,
+                        scheduledBuys24h = scheduledBuys24h,
+                        allBuys24h = allBuys24h,
+                        expectedPerDay = expectedPerDay,
+                        repeatCount = allowance
+                    )
+                    when (gate) {
+                        BuyGate.PROCEED -> Unit
+                        BuyGate.SKIP_SILENTLY -> {
+                            Log.w(TAG, "Plan ${plan.id}: confirmation token already used - skipping replayed manual buy")
+                            continue
+                        }
+                        BuyGate.SKIP_AND_NOTIFY -> {
+                            Log.w(TAG, "Plan ${plan.id}: unconfirmed manual buy skipped ($allBuys24h buys/24h, allowed ~${expectedPerDay + allowance})")
+                            notificationService.showErrorNotification(
+                                planId = plan.id,
+                                exchange = plan.exchange,
+                                connectionId = plan.connectionId,
+                                templateArgs = NotificationTemplateArgs.Error(
+                                    crypto = plan.crypto,
+                                    errorMessage = context.getString(R.string.notification_manual_buy_skipped)
+                                )
                             )
-                        )
-                        continue
+                            continue
+                        }
+                        BuyGate.DISABLE_PLAN -> {
+                            Log.e(TAG, "Plan ${plan.id} runaway detected ($scheduledBuys24h scheduled buys/24h, allowed ~${expectedPerDay + allowance}) - auto-disabling")
+                            database.dcaPlanDao().setEnabled(plan.id, false)
+                            notificationService.showErrorNotification(
+                                planId = plan.id,
+                                exchange = plan.exchange,
+                                connectionId = plan.connectionId,
+                                templateArgs = NotificationTemplateArgs.Error(
+                                    crypto = plan.crypto,
+                                    errorMessage = context.getString(R.string.notification_runaway_disabled)
+                                )
+                            )
+                            continue
+                        }
                     }
 
                     val pending = TransactionEntity(
@@ -265,7 +317,8 @@ class DcaWorker @AssistedInject constructor(
                         price = BigDecimal.ZERO,
                         fee = BigDecimal.ZERO,
                         status = TransactionStatus.PENDING,
-                        executedAt = Instant.now()
+                        executedAt = Instant.now(),
+                        trigger = trigger
                     )
                     // Persist the purchase before sending it. A lost response or interrupted worker
                     // leaves a reviewable record and prevents the same plan from placing another order.
@@ -588,6 +641,7 @@ class DcaWorker @AssistedInject constructor(
         private const val KEY_REPEAT_COUNT = "repeatCount"
         private const val KEY_REQUESTED_AT = "requestedAt"
         private const val KEY_CATCH_UP = "catchUp"
+        private const val KEY_CONFIRM_TOKEN = "confirmToken"
         private val NETWORK_RETRY_DELAY: Duration = Duration.ofMinutes(5)
         private val purchaseLock = Mutex()
 
@@ -677,9 +731,13 @@ class DcaWorker @AssistedInject constructor(
         }
 
         /**
-         * Run a single DCA plan immediately (one-time), bypassing nextExecutionAt check
+         * Run a single DCA plan immediately (one-time), bypassing nextExecutionAt check.
+         *
+         * [confirmToken] is a fresh one-time token (e.g. a UUID) for a buy the user explicitly
+         * confirmed above the safety limit: the worker skips the breaker for it but places at
+         * most one buy per token, even if the job is replayed. Never reuse a token.
          */
-        fun runPlan(context: Context, planId: Long) {
+        fun runPlan(context: Context, planId: Long, confirmToken: String? = null) {
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
@@ -689,6 +747,7 @@ class DcaWorker @AssistedInject constructor(
                 .putString(KEY_SANDBOX_MODE, UserPreferences(context).processSandboxMode.toString())
                 .putLong(KEY_REQUESTED_AT, System.currentTimeMillis())
                 .putLong(KEY_PLAN_ID, planId)
+                .apply { if (confirmToken != null) putString(KEY_CONFIRM_TOKEN, confirmToken) }
                 .build()
 
             val oneTimeWorkRequest = OneTimeWorkRequestBuilder<DcaWorker>()
