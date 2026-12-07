@@ -42,13 +42,13 @@ interface DcaPlanDao {
     @Query("SELECT * FROM dca_plans ORDER BY displayOrder ASC, createdAt DESC")
     fun getAllPlans(): Flow<List<DcaPlanEntity>>
 
-    @Query("SELECT * FROM dca_plans WHERE isEnabled = 1")
+    @Query("SELECT * FROM dca_plans WHERE isEnabled = 1 AND planType = 'DCA'")
     suspend fun getEnabledPlans(): List<DcaPlanEntity>
 
     /** Earliest due time of plans that can run; a plan waiting for a purchase review is skipped. */
     @Query("""
         SELECT MIN(nextExecutionAt) FROM dca_plans
-        WHERE isEnabled = 1 AND NOT EXISTS (
+        WHERE isEnabled = 1 AND planType = 'DCA' AND NOT EXISTS (
             SELECT 1 FROM transactions WHERE planId = dca_plans.id AND side = 'BUY'
               AND status = 'PENDING' AND (exchangeOrderId IS NULL OR exchangeOrderId = '')
         )

@@ -14,6 +14,7 @@ import com.accbot.dca.data.local.TransactionDao
 import com.accbot.dca.data.local.UserPreferences
 import com.accbot.dca.data.local.WithdrawalThresholdDao
 import com.accbot.dca.data.local.toDomain
+import com.accbot.dca.domain.model.canBuy
 import com.accbot.dca.domain.model.Transaction
 import com.accbot.dca.data.remote.CryptoData
 import com.accbot.dca.data.remote.FearGreedData
@@ -421,7 +422,7 @@ class DashboardViewModel @Inject constructor(
 
                 // Check missed purchases from plans
                 val missedPurchases = planEntities
-                    .filter { it.missedPurchaseCount > 0 }
+                    .filter { it.missedPurchaseCount > 0 && it.canBuy() }
                     .map {
                         MissedPurchaseInfo(
                             planId = it.id,
@@ -838,6 +839,10 @@ class DashboardViewModel @Inject constructor(
         hideRunNowSheet()
         if (planIds.isEmpty()) return
         viewModelScope.launch {
+            val planIds = planIds.filter { id ->
+                _uiState.value.activePlans.firstOrNull { it.plan.id == id }?.plan?.canBuy() != false
+            }
+            if (planIds.isEmpty()) return@launch
             val checks = planIds.associateWith { checkManualBuyAllowance(it) }
             val over = checks.filterValues { it.needsConfirmation }
             if (over.isEmpty()) {
@@ -879,7 +884,7 @@ class DashboardViewModel @Inject constructor(
     /** Plans in [overLimitIds] were confirmed by the user and get a one-shot token each. */
     private fun dispatchRun(planIds: List<Long>, overLimitIds: Set<Long>) {
         val allEnabled = _uiState.value.activePlans
-            .filter { it.plan.isEnabled }
+            .filter { it.plan.isEnabled && it.plan.canBuy() }
             .map { it.plan.id }
         if (overLimitIds.isEmpty() && planIds.toSet() == allEnabled.toSet()) {
             DcaWorker.runNow(application)

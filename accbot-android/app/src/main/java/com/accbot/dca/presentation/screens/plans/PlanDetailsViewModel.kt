@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
 import com.accbot.dca.data.local.*
 import com.accbot.dca.data.remote.MarketDataService
+import com.accbot.dca.domain.model.canBuy
 import com.accbot.dca.domain.model.DcaPlan
 import com.accbot.dca.domain.model.PlanPnL
 import com.accbot.dca.domain.model.Transaction
@@ -383,7 +384,7 @@ class PlanDetailsViewModel @Inject constructor(
     /** Computes the 24h check and opens the "Buy now" dialog (plain or over-limit variant). */
     fun requestBuyNow() {
         val plan = _uiState.value.plan ?: return
-        if (!plan.isEnabled) return
+        if (!plan.isEnabled || !plan.canBuy()) return
         viewModelScope.launch {
             val check = checkManualBuyAllowance(plan.id)
             _uiState.update { it.copy(buyNowConfirm = check) }
@@ -402,7 +403,7 @@ class PlanDetailsViewModel @Inject constructor(
         val plan = _uiState.value.plan ?: return
         val check = _uiState.value.buyNowConfirm
         _uiState.update { it.copy(buyNowConfirm = null) }
-        if (!plan.isEnabled) return
+        if (!plan.isEnabled || !plan.canBuy()) return
         if (check?.needsConfirmation == true) {
             DcaWorker.runPlan(context, plan.id, confirmToken = UUID.randomUUID().toString())
         } else {

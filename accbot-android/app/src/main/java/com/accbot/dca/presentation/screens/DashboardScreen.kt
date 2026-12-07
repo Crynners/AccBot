@@ -64,6 +64,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.accbot.dca.R
 import com.accbot.dca.data.remote.CryptoData
 import com.accbot.dca.data.remote.FearGreedData
+import com.accbot.dca.domain.model.canBuy
 import com.accbot.dca.domain.model.DcaFrequency
 import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.Transaction
@@ -1423,7 +1424,7 @@ private fun RunNowBottomSheet(
     onDismiss: () -> Unit,
     onConfirm: (List<Long>) -> Unit
 ) {
-    val enabledPlans = plans.filter { it.plan.isEnabled }
+    val enabledPlans = plans.filter { it.plan.isEnabled && it.plan.canBuy() }
     var selectedIds by remember { mutableStateOf(enabledPlans.map { it.plan.id }.toSet()) }
     val allSelected = selectedIds.size == enabledPlans.size && enabledPlans.isNotEmpty()
 

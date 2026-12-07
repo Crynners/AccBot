@@ -12,6 +12,7 @@ import com.accbot.dca.data.local.DcaPlanEntity
 import com.accbot.dca.data.local.ManualBuyTokenStore
 import com.accbot.dca.data.local.TransactionEntity
 import com.accbot.dca.data.local.UserPreferences
+import com.accbot.dca.domain.model.canBuy
 import com.accbot.dca.domain.model.DcaResult
 import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.HistoricalTrade
@@ -107,9 +108,9 @@ class DcaWorker @AssistedInject constructor(
                 }
 
                 val enabledPlans = if (forcePlanId > 0) {
-                    listOfNotNull(database.dcaPlanDao().getPlanById(forcePlanId)?.takeIf { it.isEnabled })
+                    listOfNotNull(database.dcaPlanDao().getPlanById(forcePlanId)?.takeIf { it.isEnabled && it.canBuy() })
                 } else {
-                    database.dcaPlanDao().getEnabledPlans()
+                    database.dcaPlanDao().getEnabledPlans().filter { it.canBuy() }
                 }
 
                 if (enabledPlans.isEmpty()) {
