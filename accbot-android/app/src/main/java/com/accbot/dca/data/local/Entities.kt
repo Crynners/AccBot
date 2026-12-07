@@ -10,6 +10,8 @@ import androidx.room.TypeConverters
 import com.accbot.dca.domain.model.DcaFrequency
 import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.Exchange
+import com.accbot.dca.domain.model.PlanType
+import com.accbot.dca.domain.model.PurchaseTrigger
 import com.accbot.dca.domain.model.TransactionSide
 import com.accbot.dca.domain.model.TransactionStatus
 import com.accbot.dca.domain.model.WithdrawalStatus
@@ -112,6 +114,28 @@ class Converters {
         Log.w(TAG, "Unknown TransactionSide '$value', falling back to BUY")
         TransactionSide.BUY
     }
+
+    @TypeConverter
+    fun fromPlanType(value: PlanType): String = value.name
+
+    @TypeConverter
+    fun toPlanType(value: String): PlanType = try {
+        PlanType.valueOf(value)
+    } catch (e: IllegalArgumentException) {
+        Log.w(TAG, "Unknown PlanType '$value', falling back to DCA")
+        PlanType.DCA
+    }
+
+    @TypeConverter
+    fun fromPurchaseTrigger(value: PurchaseTrigger): String = value.name
+
+    @TypeConverter
+    fun toPurchaseTrigger(value: String): PurchaseTrigger = try {
+        PurchaseTrigger.valueOf(value)
+    } catch (e: IllegalArgumentException) {
+        Log.w(TAG, "Unknown PurchaseTrigger '$value', falling back to SCHEDULED")
+        PurchaseTrigger.SCHEDULED
+    }
 }
 
 /**
@@ -205,7 +229,10 @@ data class DcaPlanEntity(
      * Optional profit goal (in [fiat]). When set, plan-detail shows progress bar toward this.
      * Null when user didn't specify a target.
      */
-    val targetProfitAmount: BigDecimal? = null
+    val targetProfitAmount: BigDecimal? = null,
+    /** DCA (scheduled buys) or SELL_ONLY (never buys). */
+    @ColumnInfo(defaultValue = "DCA")
+    val planType: PlanType = PlanType.DCA
 )
 
 /**
@@ -264,7 +291,13 @@ data class TransactionEntity(
      * Original requested crypto amount for SELL orders (fixed across lifecycle).
      * [cryptoAmount] tracks filled amount (progresses 0 -> requested). Null for BUYs.
      */
-    val requestedCryptoAmount: BigDecimal? = null
+    val requestedCryptoAmount: BigDecimal? = null,
+    /** What initiated this purchase (scheduled worker run or user-confirmed manual buy). */
+    @ColumnInfo(defaultValue = "SCHEDULED")
+    val trigger: PurchaseTrigger = PurchaseTrigger.SCHEDULED,
+    /** True for transactions the user entered by hand (no exchange order behind them). */
+    @ColumnInfo(defaultValue = "0")
+    val isManualEntry: Boolean = false
 )
 
 /**

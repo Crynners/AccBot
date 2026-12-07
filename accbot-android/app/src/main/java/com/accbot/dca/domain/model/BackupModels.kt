@@ -94,7 +94,9 @@ data class BackupPlan(
     @SerializedName("targetProfitAmount") val targetProfitAmount: String? = null,
     /** Null when the source did not export plan names. An empty name is explicit. */
     @SerializedName("name") val name: String? = null,
-    @SerializedName("displayOrder") val displayOrder: Int? = null
+    @SerializedName("displayOrder") val displayOrder: Int? = null,
+    /** PlanType name; null in backups made before sell-only plans (restores as DCA). */
+    @SerializedName("planType") val planType: String? = null
 )
 
 /**
@@ -154,7 +156,11 @@ data class BackupTransaction(
     /** v3+: sell extension - limit price for SELL orders. */
     @SerializedName("limitPrice") val limitPrice: String? = null,
     /** v3+: sell extension - original requested crypto amount for SELL orders. */
-    @SerializedName("requestedCryptoAmount") val requestedCryptoAmount: String? = null
+    @SerializedName("requestedCryptoAmount") val requestedCryptoAmount: String? = null,
+    /** PurchaseTrigger name; null in older backups (restores as SCHEDULED). */
+    @SerializedName("trigger") val trigger: String? = null,
+    /** Null in older backups (restores as false). */
+    @SerializedName("isManualEntry") val isManualEntry: Boolean? = null
 )
 
 /**
