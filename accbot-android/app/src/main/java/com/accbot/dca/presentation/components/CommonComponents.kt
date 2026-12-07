@@ -732,10 +732,11 @@ fun AmountInputWithPresets(
 
         OutlinedTextField(
             value = amount,
-            onValueChange = onAmountChange,
+            onValueChange = { onAmountChange(normalizeDecimalInput(it)) },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.common_amount)) },
             suffix = { Text(fiat) },
+            visualTransformation = AmountVisualTransformation,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
             isError = amountBelowMinimum,

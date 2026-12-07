@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import com.accbot.dca.presentation.components.AmountVisualTransformation
+import com.accbot.dca.presentation.components.normalizeDecimalInput
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -346,7 +347,7 @@ private fun AvgBuyField(state: SellWizardViewModel.UiState, vm: SellWizardViewMo
     Spacer(Modifier.height(4.dp))
     OutlinedTextField(
         value = state.avgBuyPriceInput,
-        onValueChange = vm::setAvgBuyPrice,
+        onValueChange = { vm.setAvgBuyPrice(normalizeDecimalInput(it)) },
         visualTransformation = AmountVisualTransformation,
         trailingIcon = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -397,7 +398,8 @@ private fun AmountField(
     Spacer(Modifier.height(4.dp))
     OutlinedTextField(
         value = state.amountInput,
-        onValueChange = vm::setAmount,
+        onValueChange = { vm.setAmount(normalizeDecimalInput(it)) },
+        visualTransformation = AmountVisualTransformation,
         isError = amountError != null,
         supportingText = {
             val pctText = state.summary?.amountPct
@@ -489,7 +491,7 @@ private fun PriceField(
     Spacer(Modifier.height(4.dp))
     OutlinedTextField(
         value = state.priceInput,
-        onValueChange = vm::setPrice,
+        onValueChange = { vm.setPrice(normalizeDecimalInput(it)) },
         visualTransformation = AmountVisualTransformation,
         isError = priceError != null,
         supportingText = priceError?.let { err ->
@@ -539,7 +541,10 @@ private fun NetField(
     Spacer(Modifier.height(4.dp))
     OutlinedTextField(
         value = state.netInput,
-        onValueChange = if (state.ladderEnabled) vm::setLadderNetTarget else vm::setNetFiat,
+        onValueChange = {
+            val v = normalizeDecimalInput(it)
+            if (state.ladderEnabled) vm.setLadderNetTarget(v) else vm.setNetFiat(v)
+        },
         visualTransformation = AmountVisualTransformation,
         isError = !state.ladderEnabled && netError != null,
         supportingText = netError?.takeIf { !state.ladderEnabled }?.let { err ->
@@ -981,7 +986,7 @@ private fun LadderControls(state: SellWizardViewModel.UiState, vm: SellWizardVie
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = state.ladderFromInput,
-            onValueChange = vm::setLadderFrom,
+            onValueChange = { vm.setLadderFrom(normalizeDecimalInput(it)) },
             label = { Text(stringResource(R.string.sell_wizard_ladder_from)) },
             visualTransformation = rangeTransform,
             isError = rangeError,
@@ -991,7 +996,7 @@ private fun LadderControls(state: SellWizardViewModel.UiState, vm: SellWizardVie
         )
         OutlinedTextField(
             value = state.ladderToInput,
-            onValueChange = vm::setLadderTo,
+            onValueChange = { vm.setLadderTo(normalizeDecimalInput(it)) },
             label = { Text(stringResource(R.string.sell_wizard_ladder_to)) },
             visualTransformation = rangeTransform,
             isError = rangeError,
@@ -1013,7 +1018,7 @@ private fun LadderControls(state: SellWizardViewModel.UiState, vm: SellWizardVie
     Spacer(Modifier.height(8.dp))
     OutlinedTextField(
         value = state.ladderCountInput,
-        onValueChange = vm::setLadderCount,
+        onValueChange = { vm.setLadderCount(normalizeDecimalInput(it)) },
         label = { Text(stringResource(R.string.sell_wizard_ladder_count)) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier.fillMaxWidth(),

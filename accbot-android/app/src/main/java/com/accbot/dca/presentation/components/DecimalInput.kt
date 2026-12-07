@@ -16,7 +16,7 @@ fun normalizeDecimalInput(input: String): String {
     var hasDot = false
     for (ch in input) {
         when {
-            ch.isDigit() -> sb.append(ch)
+            ch in '0'..'9' -> sb.append(ch)
             (ch == '.' || ch == ',') && !hasDot -> { sb.append('.'); hasDot = true }
         }
     }

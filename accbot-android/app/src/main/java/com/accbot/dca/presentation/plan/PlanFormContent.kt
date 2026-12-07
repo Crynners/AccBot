@@ -23,6 +23,8 @@ import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.Exchange
 import com.accbot.dca.domain.model.PlanType
 import com.accbot.dca.presentation.components.ManualEntryFields
+import com.accbot.dca.presentation.components.AmountVisualTransformation
+import com.accbot.dca.presentation.components.normalizeDecimalInput
 import com.accbot.dca.presentation.components.AmountInputWithPresets
 import com.accbot.dca.presentation.components.ChipGroup
 import com.accbot.dca.presentation.components.FrequencyDropdown
@@ -268,7 +270,8 @@ fun PlanFormContent(
                 SectionTitle(stringResource(R.string.plan_target_amount))
                 OutlinedTextField(
                     value = state.targetAmount,
-                    onValueChange = onTargetAmountChanged,
+                    onValueChange = { onTargetAmountChanged(normalizeDecimalInput(it)) },
+                    visualTransformation = AmountVisualTransformation,
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.plan_target_amount)) },
                     placeholder = { Text(stringResource(R.string.plan_target_amount_hint)) },
@@ -328,7 +331,8 @@ fun PlanFormContent(
                 if (state.allowSells || sellOnly) {
                     OutlinedTextField(
                         value = state.targetProfitAmount,
-                        onValueChange = onTargetProfitAmountChanged,
+                        onValueChange = { onTargetProfitAmountChanged(normalizeDecimalInput(it)) },
+                        visualTransformation = AmountVisualTransformation,
                         modifier = Modifier.fillMaxWidth(),
                         label = {
                             Text(stringResource(R.string.plan_form_target_profit_label, state.selectedFiat))

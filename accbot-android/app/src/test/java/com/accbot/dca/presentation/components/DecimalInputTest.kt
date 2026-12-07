@@ -14,6 +14,7 @@ class DecimalInputTest {
         assertEquals(".5", normalizeDecimalInput(",5"))
         assertEquals("", normalizeDecimalInput(""))
         assertEquals("12", normalizeDecimalInput("abc12"))
+        assertEquals("12", normalizeDecimalInput("١12")) // Arabic-Indic digit dropped
         assertEquals("1234.5", normalizeDecimalInput("1\u00A0234,5"))
         assertEquals("1234.5", normalizeDecimalInput("1\u202F234,5"))
     }

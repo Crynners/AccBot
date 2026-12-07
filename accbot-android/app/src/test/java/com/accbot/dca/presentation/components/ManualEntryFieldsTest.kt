@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import org.junit.Assert.assertEquals
+import org.junit.After
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -21,6 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.math.BigDecimal
+import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en")
@@ -28,6 +30,13 @@ class ManualEntryFieldsTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    private val originalLocale: Locale = Locale.getDefault()
+
+    @After
+    fun restoreLocale() {
+        Locale.setDefault(originalLocale)
+    }
 
     private fun setContent() {
         composeRule.setContent {
@@ -63,8 +72,8 @@ class ManualEntryFieldsTest {
         tag(ManualEntryTags.CRYPTO).performTextInput("0.5")
 
         tag(ManualEntryTags.FIAT).assertReadOnly()
-        assertEquals(0, BigDecimal(tag(ManualEntryTags.FIAT).text()).compareTo(BigDecimal("1000000")))
-        assertEquals("1000000", tag(ManualEntryTags.FIAT).text())
+        assertEquals(0, BigDecimal(tag(ManualEntryTags.FIAT).text().replace(",", "")).compareTo(BigDecimal("1000000")))
+        assertEquals("1,000,000", tag(ManualEntryTags.FIAT).text())
 
         tag(ManualEntryTags.CRYPTO).performTextClearance()
         tag(ManualEntryTags.FIAT).assertEditable()
@@ -72,6 +81,20 @@ class ManualEntryFieldsTest {
 
         tag(ManualEntryTags.CRYPTO).assertReadOnly()
         assertEquals(0, BigDecimal(tag(ManualEntryTags.CRYPTO).text()).compareTo(BigDecimal("0.0005")))
+    }
+
+    @Test
+    fun `czech locale groups price display and comma input is stored raw`() {
+        Locale.setDefault(Locale("cs", "CZ"))
+        setContent()
+
+        tag(ManualEntryTags.PRICE).performTextInput("30000")
+        assertEquals("30 000", tag(ManualEntryTags.PRICE).text().replace(' ', ' '))
+
+        tag(ManualEntryTags.CRYPTO).performTextInput("0,5")
+        // raw 0.5 * 30000 = 15000 derived and grouped
+        assertEquals("15 000", tag(ManualEntryTags.FIAT).text().replace(' ', ' '))
+        assertEquals("0,5", tag(ManualEntryTags.CRYPTO).text())
     }
 
     @Test
