@@ -429,6 +429,12 @@ interface TransactionDao {
     @Query("SELECT CAST(SUM(CAST(fiatAmount AS REAL)) AS TEXT) FROM transactions WHERE planId = :planId AND side = 'BUY' AND status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED') AND isManualEntry = 0 AND executedAt >= :since")
     suspend fun sumCompletedBuysFiatSince(planId: Long, since: Instant): BigDecimal?
 
+    @Query("SELECT * FROM transactions WHERE planId = :planId AND isManualEntry = 1 ORDER BY executedAt DESC")
+    suspend fun getManualEntriesForPlan(planId: Long): List<TransactionEntity>
+
+    @Query("SELECT * FROM transactions WHERE planId = :planId AND isManualEntry = 1 ORDER BY executedAt DESC")
+    fun observeManualEntriesForPlan(planId: Long): Flow<List<TransactionEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransaction(transaction: TransactionEntity): Long
 

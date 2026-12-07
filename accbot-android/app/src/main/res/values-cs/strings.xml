@@ -1342,4 +1342,5 @@
     <string name="run_now_over_limit_item">%1$s: %2$d× za %3$s %4$s</string>
     <string name="plan_details_buy_now_title">Koupit teď?</string>
     <string name="plan_details_buy_now_message">AccBot hned odešle na %3$s nákup %2$s za %1$s. Další nákup se pak naplánuje podle frekvence plánu.</string>
+    <string name="transaction_manual_entry_badge">Ruční záznam</string>
 </resources>
