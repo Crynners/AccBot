@@ -406,7 +406,7 @@ private fun AmountField(
             val pctText = state.summary?.amountPct
             when {
                 amountError != null -> Text(amountError.localizedText(), color = MaterialTheme.colorScheme.error)
-                pctText != null -> Text(stringResource(R.string.sell_wizard_amount_pct_hint, pctText.toPlainString()))
+                pctText != null -> Text(stringResource(R.string.sell_wizard_amount_pct_hint, formatPct(pctText)))
             }
         },
         trailingIcon = {
@@ -568,9 +568,7 @@ private fun NetField(
         val pct: BigDecimal?
         run {
             val totalAmount = state.ladderPreview.fold(BigDecimal.ZERO) { acc, o -> acc + o.cryptoAmount }
-            val totalNet = state.ladderPreview.fold(BigDecimal.ZERO) { acc, o ->
-                acc + SellProfit.net(o.cryptoAmount, o.limitPrice, state.feeRate)
-            }
+            val totalNet = LadderGenerator.totalNetProceeds(state.ladderPreview, state.feeRate)
             profit = if (state.ladderPreview.isEmpty()) null else SellProfit.profit(totalAmount, totalNet, state.avgBuyPrice)
             pct = SellProfit.profitPct(totalAmount, profit, state.avgBuyPrice)
         }
@@ -621,8 +619,7 @@ private fun OrderSummary(state: SellWizardViewModel.UiState) {
         "${NumberFormatters.fiat(s.proceeds)} ${state.fiat}"
     )
     if (state.feeRate > BigDecimal.ZERO) {
-        val feePct = state.feeRate.multiply(BigDecimal(100))
-            .setScale(2, RoundingMode.HALF_UP).toPlainString()
+        val feePct = formatLocalePlain(state.feeRate.multiply(BigDecimal(100)), 2)
         InfoRow(
             stringResource(R.string.sell_wizard_summary_fee),
             "-${NumberFormatters.fiat(s.feeAmount)} ${state.fiat} ($feePct %)"
@@ -1085,6 +1082,14 @@ private fun LadderControls(state: SellWizardViewModel.UiState, vm: SellWizardVie
     }
 }
 
+private fun formatLocalePlain(v: BigDecimal, digits: Int): String {
+    val nf = java.text.NumberFormat.getNumberInstance(java.util.Locale.getDefault()).apply {
+        minimumFractionDigits = digits
+        maximumFractionDigits = digits
+    }
+    return nf.format(v.setScale(digits, RoundingMode.HALF_UP))
+}
+
 private fun formatPct(pct: BigDecimal): String {
     val nf = java.text.NumberFormat.getNumberInstance(java.util.Locale.getDefault()).apply {
         minimumFractionDigits = 1
@@ -1098,7 +1103,8 @@ private fun signedFiat(v: BigDecimal): String =
     (if (v.signum() < 0) "-" else "+") + NumberFormatters.fiat(v.abs())
 
 private fun signedFiatWhole(v: BigDecimal): String =
-    (if (v.signum() < 0) "-" else "+") + NumberFormatters.fiatWhole(v.abs())
+    if (v.setScale(0, RoundingMode.HALF_UP).signum() == 0) NumberFormatters.fiatWhole(BigDecimal.ZERO)
+    else (if (v.signum() < 0) "-" else "+") + NumberFormatters.fiatWhole(v.abs())
 
 private fun signedPct(v: BigDecimal): String =
     (if (v.signum() < 0) "-" else "+") + formatPct(v) + " %"
@@ -1136,22 +1142,22 @@ private fun LadderPreviewTable(
             totalAmount += o.cryptoAmount
             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                 Text("${i + 1}", modifier = Modifier.weight(0.3f), maxLines = 1, style = MaterialTheme.typography.bodySmall)
-                Text(NumberFormatters.crypto(o.cryptoAmount), modifier = Modifier.weight(1.4f), maxLines = 1, style = MaterialTheme.typography.bodySmall)
-                Text(NumberFormatters.fiat(o.limitPrice), modifier = Modifier.weight(1.6f), maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                Text(NumberFormatters.crypto(o.cryptoAmount), modifier = Modifier.weight(1.4f), style = MaterialTheme.typography.bodySmall)
+                Text(NumberFormatters.fiat(o.limitPrice), modifier = Modifier.weight(1.6f), style = MaterialTheme.typography.bodySmall)
                 Column(modifier = Modifier.weight(1.4f)) {
                     if (profit != null && pct != null) {
-                        val c = profitColor(profit) ?: Color.Unspecified
+                        val c = profitColor(profit.setScale(0, RoundingMode.HALF_UP)) ?: Color.Unspecified
                         Text(signedFiatWhole(profit), maxLines = 1, style = MaterialTheme.typography.bodySmall, color = c)
                         Text(signedPct(pct), maxLines = 1, style = MaterialTheme.typography.labelSmall, color = c)
                     } else {
                         Text("-", maxLines = 1, style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                Text(NumberFormatters.fiat(net), modifier = Modifier.weight(1.6f), maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                Text(NumberFormatters.fiat(net), modifier = Modifier.weight(1.6f), style = MaterialTheme.typography.bodySmall)
             }
         }
         androidx.compose.material3.HorizontalDivider()
-        val totalNetR = totalNet.setScale(2, RoundingMode.HALF_UP)
+        val totalNetR = LadderGenerator.totalNetProceeds(preview, feeRate) // same total as the net field
         val totalProfit = SellProfit.profit(totalAmount, totalNetR, avg)
         val totalPct = SellProfit.profitPct(totalAmount, totalProfit, avg)
         if (totalProfit != null && totalPct != null) {

@@ -10,13 +10,18 @@ import java.util.Locale
 /**
  * Normalizes user input to the raw form kept in UI state: digits and at most one '.'.
  * Whitespace (incl. NBSP / narrow NBSP) and grouping chars are dropped, ',' becomes '.'.
+ * If both ',' and '.' are present the last one is the decimal separator.
  */
 fun normalizeDecimalInput(input: String): String {
     val sb = StringBuilder()
     var hasDot = false
-    for (ch in input) {
+    // When both ',' and '.' occur, the LAST separator is the decimal one and earlier ones are grouping.
+    val bothKinds = input.contains(',') && input.contains('.')
+    val lastSep = if (bothKinds) input.lastIndexOfAny(charArrayOf(',', '.')) else -1
+    for ((i, ch) in input.withIndex()) {
         when {
             ch in '0'..'9' -> sb.append(ch)
+            (ch == '.' || ch == ',') && bothKinds -> if (i == lastSep) { sb.append('.'); hasDot = true }
             (ch == '.' || ch == ',') && !hasDot -> { sb.append('.'); hasDot = true }
         }
     }

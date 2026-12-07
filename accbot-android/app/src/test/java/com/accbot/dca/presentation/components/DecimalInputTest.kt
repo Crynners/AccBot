@@ -13,6 +13,9 @@ class DecimalInputTest {
         assertEquals("1.23", normalizeDecimalInput("1.2.3"))
         assertEquals(".5", normalizeDecimalInput(",5"))
         assertEquals("", normalizeDecimalInput(""))
+        assertEquals("60000.50", normalizeDecimalInput("60,000.50"))
+        assertEquals("1234.5", normalizeDecimalInput("1.234,5"))
+        assertEquals("1234567.89", normalizeDecimalInput("1,234,567.89"))
         assertEquals("12", normalizeDecimalInput("abc12"))
         assertEquals("12", normalizeDecimalInput("١12")) // Arabic-Indic digit dropped
         assertEquals("1234.5", normalizeDecimalInput("1\u00A0234,5"))
@@ -63,6 +66,7 @@ class DecimalInputTest {
     @Test
     fun `signed normalization keeps a single leading minus`() {
         assertEquals("-5.2", normalizeSignedDecimalInput("-5,2"))
+        assertEquals("-1234.5", normalizeSignedDecimalInput("-1,234.5"))
         assertEquals("-5.2", normalizeSignedDecimalInput("−5.2"))
         assertEquals("52", normalizeSignedDecimalInput("5-2"))
         assertEquals("-1", normalizeSignedDecimalInput("--1"))

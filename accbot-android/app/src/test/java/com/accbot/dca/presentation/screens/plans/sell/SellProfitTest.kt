@@ -22,6 +22,14 @@ class SellProfitTest {
         assertEquals(bd("-16.7"), SellProfit.profitPct(bd("0.001"), bd("-5"), bd("30000")))
     }
 
+    @Test fun singleOrderFeeAndNetAreConsistent() {
+        val a = bd("0.0123"); val p = bd("61234.56"); val fee = bd("0.0026")
+        val proceeds = (a * p).setScale(2, java.math.RoundingMode.HALF_UP)
+        val net = SellProfit.net(a, p, fee)
+        val feeAmount = (proceeds - net).setScale(2, java.math.RoundingMode.HALF_UP)
+        assertEquals(net, (proceeds - feeAmount).setScale(2, java.math.RoundingMode.HALF_UP))
+    }
+
     @Test fun missingOrZeroAverageGivesNull() {
         assertNull(SellProfit.profit(bd("0.001"), bd("60"), null))
         assertNull(SellProfit.profitPct(bd("0.001"), bd("30"), null))
