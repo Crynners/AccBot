@@ -398,6 +398,9 @@
     <string name="add_plan_auto_withdrawal_desc">Automaticky odeslat do vaší peněženky</string>
     <string name="add_plan_wallet_address">Adresa %1$s peněženky</string>
     <string name="add_plan_create">Vytvořit DCA plán</string>
+    <string name="add_plan_title_sell_only">Vytvořit plán pro prodej</string>
+    <string name="add_plan_create_sell_only">Vytvořit plán pro prodej</string>
+    <string name="manual_entry_date_required_hint">Vyber datum, kdy jsi krypto získal.</string>
     <string name="add_plan_monthly_estimate">Měsíční odhad</string>
     <string name="add_plan_monthly_approx">~%1$s %2$s/měsíc</string>
     <string name="add_plan_monthly_range">%1$s – %2$s %3$s/měsíc</string>
@@ -440,6 +443,14 @@
     <string name="plan_details_delete_transactions_hint">Zadejte %1$d pro potvrzení</string>
     <string name="plan_details_delete_transactions_button">Smazat uzavřené transakce</string>
     <string name="plan_details_delete_transactions_success">%1$d transakcí smazáno</string>
+    <string name="plan_details_delete_transactions_manual_kept">Ruční záznamy zůstanou zachované.</string>
+    <string name="pnl_card_title">P&amp;L</string>
+    <string name="pnl_card_held">Drženo:</string>
+    <string name="pnl_card_avg_buy">Prům. nákupní cena:</string>
+    <string name="pnl_card_realized">Realizovaný:</string>
+    <string name="pnl_card_unrealized">Nerealizovaný:</string>
+    <string name="pnl_card_net">Celkem:</string>
+    <string name="pnl_card_target">Cíl: %1$s %2$s (%3$d%%)</string>
     <string name="plan_details_delete_blocked_title">Nelze smazat plán</string>
     <string name="plan_details_delete_blocked_text">Před smazáním plánu vyřešte čekající příkazy a příkazy ke kontrole.</string>
 
@@ -1338,10 +1349,10 @@
     <string name="plan_details_buy_now">Koupit teď</string>
     <string name="plan_details_sell">Prodat</string>
     <string name="buy_now_over_limit_title">Koupit znovu?</string>
-    <string name="buy_now_over_limit_message">Za posledních 24 hodin už jsi tímto plánem koupil %1$d× za %2$s %3$s. Opravdu koupit znovu?</string>
+    <string name="buy_now_over_limit_message">Za posledních 24 hodin už tento plán nakoupil %1$d×, celkem za %2$s %3$s. Opravdu koupit znovu?</string>
     <string name="buy_now_over_limit_confirm">Přesto koupit</string>
     <string name="run_now_over_limit_intro">Tyto plány už za posledních 24 hodin nakupovaly hodně:</string>
-    <string name="run_now_over_limit_item">%1$s: %2$d× za %3$s %4$s</string>
+    <string name="run_now_over_limit_item">%1$s: %2$d×, celkem za %3$s %4$s</string>
     <string name="plan_details_buy_now_title">Koupit teď?</string>
     <string name="plan_details_buy_now_message">AccBot hned odešle na %3$s nákup %2$s za %1$s. Další nákup se pak naplánuje podle frekvence plánu.</string>
     <string name="transaction_manual_entry_badge">Ruční záznam</string>

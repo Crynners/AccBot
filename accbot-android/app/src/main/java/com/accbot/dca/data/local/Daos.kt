@@ -181,12 +181,13 @@ interface TransactionDao {
     """)
     suspend fun hasUnidentifiedBuy(planId: Long): Boolean
 
-    /** Latest filled purchase of every plan (one row per plan that has any). */
+    /** Latest filled purchase of every plan (one row per plan that has any); manual entries are not purchases. */
     @Query("""
-        SELECT * FROM transactions t WHERE t.side = 'BUY' AND t.status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED')
+        SELECT * FROM transactions t WHERE t.side = 'BUY' AND t.isManualEntry = 0
+            AND t.status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED')
             AND t.executedAt = (
                 SELECT MAX(t2.executedAt) FROM transactions t2 WHERE t2.planId = t.planId AND t2.side = 'BUY'
-                    AND t2.status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED')
+                    AND t2.isManualEntry = 0 AND t2.status IN ('COMPLETED', 'PARTIAL', 'PARTIAL_CANCELLED')
             )
     """)
     fun observeLatestConfirmedPurchasePerPlan(): Flow<List<TransactionEntity>>

@@ -993,12 +993,14 @@ internal fun DcaPlanCard(
                             text = "${plan.crypto}/${plan.fiat}",
                             fontWeight = FontWeight.SemiBold
                         )
-                        Text(
-                            text = stringResource(plan.strategy.displayNameRes),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontStyle = FontStyle.Italic,
-                            color = accentCol
-                        )
+                        if (!sellOnly) {
+                            Text(
+                                text = stringResource(plan.strategy.displayNameRes),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontStyle = FontStyle.Italic,
+                                color = accentCol
+                            )
+                        }
                     }
                     val frequencyText = if (plan.frequency == DcaFrequency.CUSTOM && plan.cronExpression != null) {
                         CronUtils.describeCron(plan.cronExpression) ?: stringResource(plan.frequency.displayNameRes)

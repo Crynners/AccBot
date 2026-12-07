@@ -397,6 +397,9 @@
     <string name="add_plan_auto_withdrawal_desc">Automatically send to your wallet</string>
     <string name="add_plan_wallet_address">%1$s Wallet Address</string>
     <string name="add_plan_create">Create DCA Plan</string>
+    <string name="add_plan_title_sell_only">Create sell plan</string>
+    <string name="add_plan_create_sell_only">Create sell plan</string>
+    <string name="manual_entry_date_required_hint">Pick the date you acquired it.</string>
     <string name="add_plan_monthly_estimate">Monthly Estimate</string>
     <string name="add_plan_monthly_approx">~%1$s %2$s/month</string>
     <string name="add_plan_monthly_range">%1$s - %2$s %3$s/month</string>
@@ -439,6 +442,14 @@
     <string name="plan_details_delete_transactions_hint">Type %1$d to confirm</string>
     <string name="plan_details_delete_transactions_button">Delete closed transactions</string>
     <string name="plan_details_delete_transactions_success">%1$d transactions deleted</string>
+    <string name="plan_details_delete_transactions_manual_kept">Manual entries are kept.</string>
+    <string name="pnl_card_title">P&amp;L</string>
+    <string name="pnl_card_held">Held:</string>
+    <string name="pnl_card_avg_buy">Avg. buy price:</string>
+    <string name="pnl_card_realized">Realized:</string>
+    <string name="pnl_card_unrealized">Unrealized:</string>
+    <string name="pnl_card_net">Net:</string>
+    <string name="pnl_card_target">Target: %1$s %2$s (%3$d%%)</string>
     <string name="plan_details_delete_blocked_title">Cannot delete plan</string>
     <string name="plan_details_delete_blocked_text">Resolve this plan’s pending orders or orders awaiting review before deleting it.</string>
 
@@ -1320,10 +1331,10 @@
     <string name="plan_details_buy_now">Buy now</string>
     <string name="plan_details_sell">Sell</string>
     <string name="buy_now_over_limit_title">Buy again?</string>
-    <string name="buy_now_over_limit_message">In the last 24 hours this plan already bought %1$d× for %2$s %3$s. Do you really want to buy again?</string>
+    <string name="buy_now_over_limit_message">In the last 24 hours this plan has already bought %1$d times, %2$s %3$s in total. Do you really want to buy again?</string>
     <string name="buy_now_over_limit_confirm">Buy anyway</string>
     <string name="run_now_over_limit_intro">These plans have already bought a lot in the last 24 hours:</string>
-    <string name="run_now_over_limit_item">%1$s: %2$d× for %3$s %4$s</string>
+    <string name="run_now_over_limit_item">%1$s: %2$d times, %3$s %4$s in total</string>
     <string name="plan_details_buy_now_title">Buy now?</string>
     <string name="plan_details_buy_now_message">AccBot sends a purchase of %2$s for %1$s to %3$s right away. The next purchase is then scheduled from the plan\'s frequency.</string>
     <string name="transaction_manual_entry_badge">Manual entry</string>

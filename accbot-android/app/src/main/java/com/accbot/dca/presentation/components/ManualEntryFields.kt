@@ -152,6 +152,9 @@ fun ManualEntryFields(
                 readOnly = true,
                 label = { Text(stringResource(R.string.manual_entry_date)) },
                 trailingIcon = { Icon(Icons.Default.CalendarToday, contentDescription = null) },
+                supportingText = if (state.acquiredAtMillis == null && state.computed() != null) {
+                    { Text(stringResource(R.string.manual_entry_date_required_hint)) }
+                } else null,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag(ManualEntryTags.DATE)
             )

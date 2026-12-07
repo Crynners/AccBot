@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.accbot.dca.R
+import com.accbot.dca.domain.model.PlanType
 import com.accbot.dca.domain.model.Exchange
 import com.accbot.dca.domain.model.isStable
 import com.accbot.dca.presentation.components.AccBotTopAppBar
@@ -113,7 +114,9 @@ fun AddPlanScreen(
     Scaffold(
         topBar = {
             AccBotTopAppBar(
-                title = stringResource(R.string.add_plan_title),
+                title = stringResource(
+                    if (uiState.planForm.planType == PlanType.SELL_ONLY) R.string.add_plan_title_sell_only else R.string.add_plan_title
+                ),
                 onNavigateBack = handleBack
             )
         }
@@ -347,7 +350,11 @@ fun AddPlanScreen(
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                     } else {
-                        Text(stringResource(R.string.add_plan_create))
+                        Text(
+                            stringResource(
+                                if (uiState.planForm.planType == PlanType.SELL_ONLY) R.string.add_plan_create_sell_only else R.string.add_plan_create
+                            )
+                        )
                     }
                 }
             }

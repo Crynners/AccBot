@@ -5,6 +5,7 @@ import com.accbot.dca.domain.model.PurchaseTrigger
 import com.accbot.dca.domain.model.TransactionSide
 import com.accbot.dca.domain.model.TransactionStatus
 import com.accbot.dca.testing.buildInMemoryDb
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -91,6 +92,23 @@ class TransactionDaoBuyCountTest {
     fun `fiat sum is null when there are no buys`() = runTest {
         assertNull(db.transactionDao().sumCompletedBuysFiatSince(PLAN, since))
         assertEquals(0, db.transactionDao().countCompletedBuysSince(PLAN, since))
+    }
+
+    @Test
+    fun `latest confirmed purchase ignores a newer manual entry`() = runTest {
+        val realId = buy("100", executedAt = now.minus(Duration.ofDays(3)))
+        buy("999", isManualEntry = true, executedAt = now.minus(Duration.ofDays(1)))
+
+        val latest = db.transactionDao().observeLatestConfirmedPurchasePerPlan().first()
+
+        assertEquals(listOf(realId), latest.map { it.id })
+    }
+
+    @Test
+    fun `plan with only a manual entry has no latest confirmed purchase`() = runTest {
+        buy("999", isManualEntry = true)
+
+        assertEquals(emptyList<TransactionEntity>(), db.transactionDao().observeLatestConfirmedPurchasePerPlan().first())
     }
 
     @Test

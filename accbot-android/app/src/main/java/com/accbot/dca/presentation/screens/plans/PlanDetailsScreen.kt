@@ -217,9 +217,11 @@ fun PlanDetailsScreen(
 
     // Delete all transactions confirmation dialog
     if (showDeleteTransactionsDialog) {
+        // Manual entries are kept by the delete, so they must not be part of the count.
         val txCount = uiState.transactions.count {
-            it.status != TransactionStatus.PENDING && it.status != TransactionStatus.PARTIAL
+            !it.isManualEntry && it.status != TransactionStatus.PENDING && it.status != TransactionStatus.PARTIAL
         }
+        val hasManualEntries = uiState.transactions.any { it.isManualEntry }
         AlertDialog(
             onDismissRequest = {
                 showDeleteTransactionsDialog = false
@@ -229,6 +231,10 @@ fun PlanDetailsScreen(
             text = {
                 Column {
                     Text(stringResource(R.string.plan_details_delete_transactions_text, txCount))
+                    if (hasManualEntries) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(stringResource(R.string.plan_details_delete_transactions_manual_kept))
+                    }
                     Spacer(modifier = Modifier.height(16.dp))
                     OutlinedTextField(
                         value = deleteTransactionsConfirmText,
@@ -663,6 +669,7 @@ fun PlanDetailsScreen(
                     }
 
                     // 3. Plan Setup card (merged Configuration + Strategy)
+                    if (plan.planType != PlanType.SELL_ONLY) {
                     item {
                         Card(
                             colors = CardDefaults.cardColors(
@@ -835,6 +842,7 @@ fun PlanDetailsScreen(
                                 }
                             )
                         }
+                    }
                     }
 
                     // 4. Exchange Balance card (with heading)
@@ -1052,7 +1060,9 @@ fun PlanDetailsScreen(
                     }
 
                     if (dangerZoneExpanded) {
-                        if (uiState.transactions.isNotEmpty()) {
+                        if (uiState.transactions.any {
+                                !it.isManualEntry && it.status != TransactionStatus.PENDING && it.status != TransactionStatus.PARTIAL
+                            }) {
                             item {
                                 OutlinedCard(
                                     modifier = Modifier
