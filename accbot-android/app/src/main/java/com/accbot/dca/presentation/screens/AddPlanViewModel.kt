@@ -14,6 +14,7 @@ import com.accbot.dca.domain.usecase.AddManualEntryUseCase
 import com.accbot.dca.domain.model.supportsApiImport
 import com.accbot.dca.domain.usecase.CalculateMonthlyCostUseCase
 import com.accbot.dca.domain.usecase.CreateDcaPlanUseCase
+import com.accbot.dca.domain.usecase.resolveAllowSellsOnSave
 import com.accbot.dca.domain.usecase.CredentialValidationResult
 import com.accbot.dca.domain.usecase.ValidateAndSaveCredentialsUseCase
 import com.accbot.dca.exchange.MinOrderSizeRepository
@@ -196,8 +197,7 @@ class AddPlanViewModel @Inject constructor(
                     return@launch
                 }
 
-                val tradingGloballyEnabled = userPreferences.isTradingEnabled()
-                val allowSells = tradingGloballyEnabled && form.allowSells
+                val allowSells = resolveAllowSellsOnSave(form.allowSells) { userPreferences.setTradingEnabled(true) }
                 val targetProfit = if (allowSells) {
                     form.targetProfitAmount.trim().takeIf { it.isNotEmpty() }?.toBigDecimalOrNull()
                 } else null

@@ -30,6 +30,7 @@ import com.accbot.dca.R
 import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.Exchange
 import com.accbot.dca.domain.model.PlanType
+import com.accbot.dca.domain.usecase.SellAvailability
 import com.accbot.dca.domain.model.Transaction
 import com.accbot.dca.domain.model.TransactionStatus
 import com.accbot.dca.domain.model.supportsApiImport
@@ -55,10 +56,12 @@ fun PlanDetailsScreen(
     onNavigateToEdit: () -> Unit,
     onNavigateToHistory: ((crypto: String, fiat: String) -> Unit)? = null,
     onNavigateToTransactionDetails: ((Long) -> Unit)? = null,
+    onNavigateToConnection: ((connectionId: Long) -> Unit)? = null,
     viewModel: PlanDetailsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val sellUiVisible by viewModel.sellUiVisible.collectAsStateWithLifecycle()
+    val sellAvailability by viewModel.sellAvailability.collectAsStateWithLifecycle()
+    var sellUnavailableDialog by rememberSaveable { mutableStateOf(false) }
     val planPnL by viewModel.planPnL.collectAsStateWithLifecycle()
     val openSells by viewModel.openSells.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
@@ -119,6 +122,46 @@ fun PlanDetailsScreen(
         SellWizardBottomSheet(
             planId = planId,
             onDismiss = { sellWizardOpen = false }
+        )
+    }
+
+    val blockedAvailability = sellAvailability
+    if (sellUnavailableDialog && blockedAvailability != null && blockedAvailability != SellAvailability.Available) {
+        val dialogPlan = uiState.plan
+        val reasonText = when (blockedAvailability) {
+            SellAvailability.NoHoldings -> stringResource(R.string.sell_unavailable_no_holdings, dialogPlan?.crypto ?: "")
+            SellAvailability.TradingDisabled -> stringResource(R.string.sell_unavailable_trading_disabled)
+            SellAvailability.MissingCredentials -> stringResource(R.string.sell_unavailable_missing_credentials)
+            else -> stringResource(R.string.sell_unavailable_exchange_unsupported)
+        }
+        val actionLabel: String? = when (blockedAvailability) {
+            SellAvailability.NoHoldings -> stringResource(R.string.sell_unavailable_action_add_entry)
+            SellAvailability.TradingDisabled -> stringResource(R.string.sell_unavailable_action_enable)
+            SellAvailability.MissingCredentials ->
+                if (onNavigateToConnection != null) stringResource(R.string.sell_unavailable_action_open_connection) else null
+            else -> null
+        }
+        AlertDialog(
+            onDismissRequest = { sellUnavailableDialog = false },
+            title = { Text(stringResource(R.string.sell_unavailable_title)) },
+            text = { Text(reasonText) },
+            confirmButton = {
+                if (actionLabel != null) {
+                    TextButton(onClick = {
+                        sellUnavailableDialog = false
+                        when (blockedAvailability) {
+                            SellAvailability.NoHoldings -> manualEntryDialog = ManualEntryDialogTarget(null)
+                            SellAvailability.TradingDisabled -> viewModel.enableTrading()
+                            SellAvailability.MissingCredentials ->
+                                dialogPlan?.let { onNavigateToConnection?.invoke(it.connectionId) }
+                            else -> Unit
+                        }
+                    }) { Text(actionLabel) }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { sellUnavailableDialog = false }) { Text(stringResource(R.string.common_cancel)) }
+            }
         )
     }
 
@@ -332,11 +375,13 @@ fun PlanDetailsScreen(
                 PlanActionBar(
                     isEnabled = barPlan.isEnabled,
                     sellOnly = barPlan.planType == PlanType.SELL_ONLY,
-                    showSell = sellUiVisible,
-                    sellEnabled = (planPnL?.currentCryptoHeld ?: BigDecimal.ZERO) > BigDecimal.ZERO,
+                    showSell = sellAvailability != null,
                     onToggle = { viewModel.togglePlanEnabled() },
                     onBuyNow = { viewModel.requestBuyNow() },
-                    onSell = { sellWizardOpen = true }
+                    onSell = {
+                        if (sellAvailability == SellAvailability.Available) sellWizardOpen = true
+                        else sellUnavailableDialog = true
+                    }
                 )
             }
         }
@@ -845,8 +890,8 @@ fun PlanDetailsScreen(
                     }
 
                     // 4.5 Sell section (P&L card, open orders, create-sell button).
-                    // Shown only when plan opted in + global trading enabled + exchange supports it.
-                    if (sellUiVisible) {
+                    // Shown whenever the plan allows sells.
+                    if (sellAvailability != null) {
                         planPnL?.let { pnl ->
                             item {
                                 PnLCard(
@@ -1175,11 +1220,12 @@ private fun PlanActionBar(
     isEnabled: Boolean,
     sellOnly: Boolean,
     showSell: Boolean,
-    sellEnabled: Boolean,
     onToggle: () -> Unit,
     onBuyNow: () -> Unit,
     onSell: () -> Unit
 ) {
+    // SELL_ONLY plans without a Sell button would leave an empty bar.
+    if (sellOnly && !showSell) return
     Surface(tonalElevation = 3.dp, shadowElevation = 6.dp) {
         Row(
             modifier = Modifier
@@ -1213,7 +1259,6 @@ private fun PlanActionBar(
             if (showSell) {
                 Button(
                     onClick = onSell,
-                    enabled = sellEnabled,
                     modifier = Modifier.weight(1f),
                     contentPadding = PaddingValues(horizontal = 8.dp)
                 ) {

@@ -62,10 +62,10 @@ fun PlanFormContent(
     showCryptoFiatSelection: Boolean = true,
     showNameField: Boolean = true,
     errorMessage: String? = null,
-    // Sell extension (Task 21/22) - gated by the hosting screen's global trading flag.
-    // When [showSellSection] is false the section is hidden entirely; when true it
+    // Sell extension: the section is always shown; saving a plan with sells allowed turns on global trading.
+    // When [showSellSection] is false the section is hidden; otherwise it
     // renders the allow-sells switch and (when allowed) the profit-target field.
-    showSellSection: Boolean = false,
+    showSellSection: Boolean = true,
     onAllowSellsChanged: (Boolean) -> Unit = {},
     onTargetProfitAmountChanged: (String) -> Unit = {},
     // Plan type selector (Add Plan only; the type is fixed after creation).
@@ -300,7 +300,7 @@ fun PlanFormContent(
             }
         }
 
-        // Sell extension section (gated by global trading switch in Settings)
+        // Sell extension section (always visible)
         if (showSellSection || sellOnly) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionTitle(stringResource(R.string.plan_form_sell_section_title))

@@ -9,6 +9,7 @@ import com.accbot.dca.data.local.TransactionDao
 import com.accbot.dca.domain.model.DcaFrequency
 import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.Exchange
+import com.accbot.dca.domain.usecase.resolveAllowSellsOnSave
 import com.accbot.dca.domain.model.PlanType
 import com.accbot.dca.domain.usecase.CalculateMonthlyCostUseCase
 import com.accbot.dca.domain.util.CronUtils
@@ -239,8 +240,7 @@ class EditPlanViewModel @Inject constructor(
                     plan.nextExecutionAt
                 }
 
-                val tradingGloballyEnabled = userPreferences.isTradingEnabled()
-                val allowSells = sellOnly || (tradingGloballyEnabled && form.allowSells)
+                val allowSells = resolveAllowSellsOnSave(sellOnly || form.allowSells) { userPreferences.setTradingEnabled(true) }
                 val targetProfit = if (allowSells) {
                     form.targetProfitAmount.trim().takeIf { it.isNotEmpty() }?.toBigDecimalOrNull()
                 } else null

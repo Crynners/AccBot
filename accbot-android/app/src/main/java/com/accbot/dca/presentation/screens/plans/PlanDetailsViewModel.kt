@@ -28,6 +28,8 @@ import com.accbot.dca.domain.usecase.ManualEntryValues
 import com.accbot.dca.domain.usecase.UpdateManualEntryUseCase
 import com.accbot.dca.domain.usecase.ImportTradeHistoryUseCase
 import com.accbot.dca.domain.usecase.ResolvePendingTransactionsUseCase
+import com.accbot.dca.domain.usecase.SellAvailability
+import com.accbot.dca.domain.usecase.sellAvailability
 import com.accbot.dca.exchange.ExchangeApiFactory
 import com.accbot.dca.presentation.utils.NumberFormatters
 import com.accbot.dca.R
@@ -118,8 +120,29 @@ class PlanDetailsViewModel @Inject constructor(
     private val _manualEntries = MutableStateFlow<List<Transaction>>(emptyList())
     val manualEntries: StateFlow<List<Transaction>> = _manualEntries.asStateFlow()
 
-    private val _sellUiVisible = MutableStateFlow(false)
-    val sellUiVisible: StateFlow<Boolean> = _sellUiVisible.asStateFlow()
+    private data class SellPrereq(
+        val allowSells: Boolean,
+        val tradingEnabled: Boolean,
+        val hasCredentials: Boolean,
+        val supportsLimitSell: Boolean
+    )
+
+    private val _sellPrereq = MutableStateFlow<SellPrereq?>(null)
+    private var loadedPlan: DcaPlan? = null
+
+    /** null = plan does not allow sells (no Sell button); otherwise availability or the reason it is blocked. */
+    val sellAvailability: StateFlow<SellAvailability?> =
+        combine(_sellPrereq, _planPnL) { prereq, pnl ->
+            prereq?.let {
+                sellAvailability(
+                    allowSells = it.allowSells,
+                    tradingEnabled = it.tradingEnabled,
+                    hasCredentials = it.hasCredentials,
+                    supportsLimitSell = it.supportsLimitSell,
+                    held = pnl?.currentCryptoHeld ?: BigDecimal.ZERO
+                )
+            }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _snackbar = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val snackbar: SharedFlow<String> = _snackbar.asSharedFlow()
@@ -166,8 +189,9 @@ class PlanDetailsViewModel @Inject constructor(
 
                 val plan = planEntity.toDomain()
 
-                // Compute sell UI visibility: plan opt-in + master switch + exchange capability.
-                _sellUiVisible.value = computeSellUiVisible(plan)
+                // Sell prerequisites: plan opt-in + master switch + credentials + exchange capability.
+                loadedPlan = plan
+                _sellPrereq.value = computeSellPrereq(plan)
 
                 // Check how many OTHER plans share the same connection (for import warning)
                 val totalPlansOnConnection = dcaPlanDao.countPlansByConnection(planEntity.connectionId)
@@ -269,23 +293,29 @@ class PlanDetailsViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Sell UI is shown only when plan opted in, global trading is enabled, and the
-     * exchange implementation actually supports limit sells.
-     */
-    private suspend fun computeSellUiVisible(plan: DcaPlan): Boolean {
-        if (!plan.allowSells) return false
-        if (!userPreferences.isTradingEnabled()) return false
+    private suspend fun computeSellPrereq(plan: DcaPlan): SellPrereq {
+        val trading = userPreferences.isTradingEnabled()
         return try {
             val credentials = credentialsStore.getCredentials(
                 plan.connectionId,
                 userPreferences.isSandboxMode()
-            ) ?: return false
-            exchangeApiFactory.create(credentials).supportsLimitSell
+            )
+            if (credentials == null) {
+                SellPrereq(plan.allowSells, trading, hasCredentials = false, supportsLimitSell = false)
+            } else {
+                SellPrereq(plan.allowSells, trading, true, exchangeApiFactory.create(credentials).supportsLimitSell)
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to check limit-sell support: ${e.message}")
-            false
+            SellPrereq(plan.allowSells, trading, hasCredentials = true, supportsLimitSell = false)
         }
+    }
+
+    /** Turns on the global trading switch (action of the "trading disabled" sell dialog). */
+    fun enableTrading() {
+        userPreferences.setTradingEnabled(true)
+        val plan = loadedPlan ?: return
+        viewModelScope.launch { _sellPrereq.value = computeSellPrereq(plan) }
     }
 
     /**

@@ -322,7 +322,7 @@ fun AddPlanScreen(
                     onTargetAmountChanged = viewModel.planForm::setTargetAmount,
                     exchange = cred.selectedExchange,
                     errorMessage = uiState.errorMessage,
-                    showSellSection = uiState.tradingEnabled,
+                    showSellSection = true,
                     onAllowSellsChanged = viewModel.planForm::setAllowSells,
                     onTargetProfitAmountChanged = viewModel.planForm::setTargetProfitAmount,
                     onPlanTypeSelected = viewModel.planForm::setPlanType,

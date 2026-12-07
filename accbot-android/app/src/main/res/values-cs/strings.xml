@@ -1366,4 +1366,12 @@
     <string name="plan_type_sell_only">Jen prodej</string>
     <string name="plan_type_sell_only_hint">Pro krypto, které už na tomto účtu máš. AccBot s tímto plánem nikdy nenakupuje.</string>
     <string name="plan_opening_position_title">Počáteční stav</string>
+    <string name="sell_unavailable_title">Prodej není dostupný</string>
+    <string name="sell_unavailable_no_holdings">Tento plán nedrží žádné %1$s. Přidej ruční záznam s tím, co na tomto účtu máš.</string>
+    <string name="sell_unavailable_trading_disabled">Prodeje jsou v aplikaci vypnuté. Zapni je, abys mohl zadávat prodejní příkazy.</string>
+    <string name="sell_unavailable_missing_credentials">Připojení burzy tohoto plánu nemá API klíče. Otevři připojení a doplň je.</string>
+    <string name="sell_unavailable_exchange_unsupported">Tato burza nepodporuje zadávání limitních prodejních příkazů z AccBotu.</string>
+    <string name="sell_unavailable_action_add_entry">Přidat ruční záznam</string>
+    <string name="sell_unavailable_action_enable">Zapnout prodeje</string>
+    <string name="sell_unavailable_action_open_connection">Otevřít připojení</string>
 </resources>
