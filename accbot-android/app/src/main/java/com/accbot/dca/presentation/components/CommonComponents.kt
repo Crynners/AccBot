@@ -732,7 +732,7 @@ fun AmountInputWithPresets(
 
         OutlinedTextField(
             value = amount,
-            onValueChange = { onAmountChange(normalizeDecimalInput(it)) },
+            onValueChange = { onAmountChange(normalizeDecimalInput(it, amount)) },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.common_amount)) },
             suffix = { Text(fiat) },

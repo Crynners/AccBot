@@ -270,7 +270,7 @@ fun PlanFormContent(
                 SectionTitle(stringResource(R.string.plan_target_amount))
                 OutlinedTextField(
                     value = state.targetAmount,
-                    onValueChange = { onTargetAmountChanged(normalizeDecimalInput(it)) },
+                    onValueChange = { onTargetAmountChanged(normalizeDecimalInput(it, state.targetAmount)) },
                     visualTransformation = AmountVisualTransformation,
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.plan_target_amount)) },
@@ -331,7 +331,7 @@ fun PlanFormContent(
                 if (state.allowSells || sellOnly) {
                     OutlinedTextField(
                         value = state.targetProfitAmount,
-                        onValueChange = { onTargetProfitAmountChanged(normalizeDecimalInput(it)) },
+                        onValueChange = { onTargetProfitAmountChanged(normalizeDecimalInput(it, state.targetProfitAmount)) },
                         visualTransformation = AmountVisualTransformation,
                         modifier = Modifier.fillMaxWidth(),
                         label = {

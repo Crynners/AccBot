@@ -118,7 +118,7 @@ fun ManualEntryFields(
         } else value
         OutlinedTextField(
             value = shown,
-            onValueChange = { if (!isDerived) onChange(normalizeDecimalInput(it)) },
+            onValueChange = { if (!isDerived) onChange(normalizeDecimalInput(it, shown)) },
             visualTransformation = AmountVisualTransformation,
             readOnly = isDerived,
             label = { Text(label) },

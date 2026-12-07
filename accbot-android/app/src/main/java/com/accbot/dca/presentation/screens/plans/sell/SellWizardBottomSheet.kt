@@ -348,7 +348,7 @@ private fun AvgBuyField(state: SellWizardViewModel.UiState, vm: SellWizardViewMo
     Spacer(Modifier.height(4.dp))
     OutlinedTextField(
         value = state.avgBuyPriceInput,
-        onValueChange = { vm.setAvgBuyPrice(normalizeDecimalInput(it)) },
+        onValueChange = { vm.setAvgBuyPrice(normalizeDecimalInput(it, state.avgBuyPriceInput)) },
         visualTransformation = AmountVisualTransformation,
         trailingIcon = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -399,7 +399,7 @@ private fun AmountField(
     Spacer(Modifier.height(4.dp))
     OutlinedTextField(
         value = state.amountInput,
-        onValueChange = { vm.setAmount(normalizeDecimalInput(it)) },
+        onValueChange = { vm.setAmount(normalizeDecimalInput(it, state.amountInput)) },
         visualTransformation = AmountVisualTransformation,
         isError = amountError != null,
         supportingText = {
@@ -492,7 +492,7 @@ private fun PriceField(
     Spacer(Modifier.height(4.dp))
     OutlinedTextField(
         value = state.priceInput,
-        onValueChange = { vm.setPrice(normalizeDecimalInput(it)) },
+        onValueChange = { vm.setPrice(normalizeDecimalInput(it, state.priceInput)) },
         visualTransformation = AmountVisualTransformation,
         isError = priceError != null,
         supportingText = priceError?.let { err ->
@@ -543,7 +543,7 @@ private fun NetField(
     OutlinedTextField(
         value = state.netInput,
         onValueChange = {
-            val v = normalizeDecimalInput(it)
+            val v = normalizeDecimalInput(it, state.netInput)
             if (state.ladderEnabled) vm.setLadderNetTarget(v) else vm.setNetFiat(v)
         },
         visualTransformation = AmountVisualTransformation,
@@ -1011,13 +1011,13 @@ private fun LadderControls(state: SellWizardViewModel.UiState, vm: SellWizardVie
     val rangeTransform = if (state.ladderRangeMode == SellWizardViewModel.LadderRangeMode.PRICE)
         AmountVisualTransformation else VisualTransformation.None
     val rangeError = state.ladderHardError != null
-    val normalizeRange: (String) -> String =
-        if (state.ladderRangeMode == SellWizardViewModel.LadderRangeMode.PRICE) ::normalizeDecimalInput
-        else ::normalizeSignedDecimalInput
+    val normalizeRange: (String, String) -> String =
+        if (state.ladderRangeMode == SellWizardViewModel.LadderRangeMode.PRICE) { i, p -> normalizeDecimalInput(i, p) }
+        else { i, p -> normalizeSignedDecimalInput(i, p) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = state.ladderFromInput,
-            onValueChange = { vm.setLadderFrom(normalizeRange(it)) },
+            onValueChange = { vm.setLadderFrom(normalizeRange(it, state.ladderFromInput)) },
             label = { Text(stringResource(R.string.sell_wizard_ladder_from)) },
             visualTransformation = rangeTransform,
             isError = rangeError,
@@ -1027,7 +1027,7 @@ private fun LadderControls(state: SellWizardViewModel.UiState, vm: SellWizardVie
         )
         OutlinedTextField(
             value = state.ladderToInput,
-            onValueChange = { vm.setLadderTo(normalizeRange(it)) },
+            onValueChange = { vm.setLadderTo(normalizeRange(it, state.ladderToInput)) },
             label = { Text(stringResource(R.string.sell_wizard_ladder_to)) },
             visualTransformation = rangeTransform,
             isError = rangeError,

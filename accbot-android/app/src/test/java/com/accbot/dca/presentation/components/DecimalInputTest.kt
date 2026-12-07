@@ -6,20 +6,35 @@ import org.junit.Test
 
 class DecimalInputTest {
 
+    private val comma = ','
+    private val nbsp = ' '
+
     @Test
-    fun normalize() {
-        assertEquals("1234.5", normalizeDecimalInput("1 234,5"))
-        assertEquals("1234.50", normalizeDecimalInput("1 234.50"))
-        assertEquals("1.23", normalizeDecimalInput("1.2.3"))
-        assertEquals(".5", normalizeDecimalInput(",5"))
-        assertEquals("", normalizeDecimalInput(""))
-        assertEquals("60000.50", normalizeDecimalInput("60,000.50"))
-        assertEquals("1234.5", normalizeDecimalInput("1.234,5"))
-        assertEquals("1234567.89", normalizeDecimalInput("1,234,567.89"))
-        assertEquals("12", normalizeDecimalInput("abc12"))
-        assertEquals("12", normalizeDecimalInput("١12")) // Arabic-Indic digit dropped
-        assertEquals("1234.5", normalizeDecimalInput("1\u00A0234,5"))
-        assertEquals("1234.5", normalizeDecimalInput("1\u202F234,5"))
+    fun typing() {
+        assertEquals("1.5", normalizeDecimalInput("1.5,", "1.5", comma))
+        assertEquals("12.", normalizeDecimalInput("12,", "12", comma))
+        assertEquals("1.5", normalizeDecimalInput("1.5.", "1.5", comma))
+        assertEquals(".5", normalizeDecimalInput(",5", "", comma))
+        assertEquals("", normalizeDecimalInput("", "", comma))
+        assertEquals("12", normalizeDecimalInput("abc12", "abc1", comma))
+        assertEquals("12", normalizeDecimalInput("١12", "١1", comma)) // Arabic-Indic digit dropped
+        assertEquals("1.5", normalizeDecimalInput("1.5", "1.", comma))
+    }
+
+    @Test
+    fun paste() {
+        assertEquals("60000.50", normalizeDecimalInput("60,000.50", "", comma))
+        assertEquals("1234.5", normalizeDecimalInput("1.234,5", "", comma))
+        assertEquals("1234567.89", normalizeDecimalInput("1,234,567.89", "", comma))
+        assertEquals("1234567", normalizeDecimalInput("1,234,567", "", comma))
+        assertEquals("1234567", normalizeDecimalInput("1.234.567", "", comma))
+        assertEquals("60000", normalizeDecimalInput("60,000", "", comma))
+        assertEquals("60.000", normalizeDecimalInput("60,000", "", nbsp))
+        assertEquals("12.5", normalizeDecimalInput("12,5", "", comma))
+        assertEquals("0.5", normalizeDecimalInput("0.5", "", comma))
+        assertEquals("1234.5", normalizeDecimalInput("1 234,5", "", comma))
+        assertEquals("1234.5", normalizeDecimalInput("1 234,5", "", comma))
+        assertEquals("1234.5", normalizeDecimalInput("1 234,5", "", comma))
     }
 
     @Test
@@ -65,12 +80,13 @@ class DecimalInputTest {
 
     @Test
     fun `signed normalization keeps a single leading minus`() {
-        assertEquals("-5.2", normalizeSignedDecimalInput("-5,2"))
-        assertEquals("-1234.5", normalizeSignedDecimalInput("-1,234.5"))
-        assertEquals("-5.2", normalizeSignedDecimalInput("−5.2"))
-        assertEquals("52", normalizeSignedDecimalInput("5-2"))
-        assertEquals("-1", normalizeSignedDecimalInput("--1"))
-        assertEquals("", normalizeSignedDecimalInput(""))
-        assertEquals("-", normalizeSignedDecimalInput("-"))
+        assertEquals("-5.", normalizeSignedDecimalInput("-5,", "-5", comma))
+        assertEquals("-5.2", normalizeSignedDecimalInput("-5,2", "", comma))
+        assertEquals("-1234.5", normalizeSignedDecimalInput("-1,234.5", "", comma))
+        assertEquals("-5.2", normalizeSignedDecimalInput("−5.2", "", comma))
+        assertEquals("52", normalizeSignedDecimalInput("5-2", "5", comma))
+        assertEquals("-1", normalizeSignedDecimalInput("--1", "-", comma))
+        assertEquals("", normalizeSignedDecimalInput("", "", comma))
+        assertEquals("-", normalizeSignedDecimalInput("-", "", comma))
     }
 }

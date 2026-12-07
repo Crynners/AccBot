@@ -9,30 +9,72 @@ import java.util.Locale
 
 /**
  * Normalizes user input to the raw form kept in UI state: digits and at most one '.'.
- * Whitespace (incl. NBSP / narrow NBSP) and grouping chars are dropped, ',' becomes '.'.
- * If both ',' and '.' are present the last one is the decimal separator.
+ * Whitespace (incl. NBSP / narrow NBSP) is dropped and everything except ASCII digits, ',' and '.' is ignored.
+ *
+ * [previous] is the field's current raw value and tells typing from pasting:
+ * - typing (the text grew by at most one char): every ',' is a '.', the first '.' is the decimal point,
+ *   later ones are dropped (so a stray ',' typed into "1.5" never turns it into "15.").
+ * - paste (grew by more than one char): separators are parsed smartly, see [parsePastedDecimal].
  */
-fun normalizeDecimalInput(input: String): String {
+fun normalizeDecimalInput(input: String, previous: String = ""): String =
+    normalizeDecimalInput(input, previous, localeGroupingSeparator())
+
+internal fun normalizeDecimalInput(input: String, previous: String, groupingSeparator: Char): String {
+    val cleaned = input.filter { it in '0'..'9' || it == ',' || it == '.' }
+    return if (input.length - previous.length > 1) parsePastedDecimal(cleaned, groupingSeparator)
+    else parseTypedDecimal(cleaned)
+}
+
+private fun localeGroupingSeparator(): Char =
+    DecimalFormatSymbols.getInstance(Locale.getDefault()).groupingSeparator
+
+private fun parseTypedDecimal(cleaned: String): String {
     val sb = StringBuilder()
     var hasDot = false
-    // When both ',' and '.' occur, the LAST separator is the decimal one and earlier ones are grouping.
-    val bothKinds = input.contains(',') && input.contains('.')
-    val lastSep = if (bothKinds) input.lastIndexOfAny(charArrayOf(',', '.')) else -1
-    for ((i, ch) in input.withIndex()) {
+    for (ch in cleaned) {
         when {
             ch in '0'..'9' -> sb.append(ch)
-            (ch == '.' || ch == ',') && bothKinds -> if (i == lastSep) { sb.append('.'); hasDot = true }
-            (ch == '.' || ch == ',') && !hasDot -> { sb.append('.'); hasDot = true }
+            !hasDot -> { sb.append('.'); hasDot = true }
         }
     }
     return sb.toString()
 }
 
+/** [cleaned] holds only digits, ',' and '.'. */
+private fun parsePastedDecimal(cleaned: String, groupingSeparator: Char): String {
+    val lastComma = cleaned.lastIndexOf(',')
+    val lastDot = cleaned.lastIndexOf('.')
+    val decimalIdx = when {
+        lastComma < 0 && lastDot < 0 -> -1
+        // both kinds: the last-occurring separator is the decimal point
+        lastComma >= 0 && lastDot >= 0 -> maxOf(lastComma, lastDot)
+        else -> {
+            val sepChar = if (lastComma >= 0) ',' else '.'
+            val idx = if (lastComma >= 0) lastComma else lastDot
+            val count = cleaned.count { it == sepChar }
+            val digitsAfter = cleaned.length - idx - 1
+            when {
+                count >= 2 -> -1 // repeated single kind: grouping
+                digitsAfter == 3 && sepChar == groupingSeparator -> -1
+                else -> idx
+            }
+        }
+    }
+    val sb = StringBuilder()
+    for ((i, ch) in cleaned.withIndex()) {
+        if (ch in '0'..'9') sb.append(ch) else if (i == decimalIdx) sb.append('.')
+    }
+    return sb.toString()
+}
+
 /** Like [normalizeDecimalInput] but keeps one leading '-' (also accepts U+2212 minus). */
-fun normalizeSignedDecimalInput(input: String): String {
+fun normalizeSignedDecimalInput(input: String, previous: String = ""): String =
+    normalizeSignedDecimalInput(input, previous, localeGroupingSeparator())
+
+internal fun normalizeSignedDecimalInput(input: String, previous: String, groupingSeparator: Char): String {
     val t = input.trim()
     val negative = t.startsWith('-') || t.startsWith('−')
-    val body = normalizeDecimalInput(t)
+    val body = normalizeDecimalInput(t, previous, groupingSeparator)
     return if (negative) "-$body" else body
 }
 
