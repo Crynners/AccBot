@@ -335,7 +335,7 @@ fun PlanDetailsScreen(
                                 stringResource(
                                     R.string.buy_now_over_limit_message,
                                     check.buysLast24h,
-                                    check.spentLast24h.toPlainString(),
+                                    NumberFormatters.fiat(check.spentLast24h),
                                     check.fiat
                                 )
                             )

@@ -239,7 +239,7 @@ fun DashboardScreen(
                                 R.string.run_now_over_limit_item,
                                 label,
                                 check.buysLast24h,
-                                check.spentLast24h.toPlainString(),
+                                NumberFormatters.fiat(check.spentLast24h),
                                 check.fiat
                             ),
                             style = MaterialTheme.typography.bodyMedium
