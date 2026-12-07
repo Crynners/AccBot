@@ -19,6 +19,28 @@ class DecimalInputTest {
         assertEquals("12", normalizeDecimalInput("abc12", "abc1", comma))
         assertEquals("12", normalizeDecimalInput("١12", "١1", comma)) // Arabic-Indic digit dropped
         assertEquals("1.5", normalizeDecimalInput("1.5", "1.", comma))
+        assertEquals("1.5", normalizeDecimalInput("1,5", "15", comma)) // separator typed mid-number
+        assertEquals("1.", normalizeDecimalInput("1.", "1.5", comma)) // deletion
+    }
+
+    @Test
+    fun pasteOverSelectionIsNotTyping() {
+        // select-all "1000000" + paste "60,000" is shorter than before but still a paste
+        assertEquals("60000", normalizeDecimalInput("60,000", "1000000", comma))
+        assertEquals("60.000", normalizeDecimalInput("60,000", "1000000", nbsp))
+        assertEquals("5", normalizeDecimalInput("5", "1000", comma)) // select-all + type one digit
+        assertEquals("-60000", normalizeSignedDecimalInput("-60,000", "", comma))
+    }
+
+    @Test
+    fun typingEditDetection() {
+        assertEquals(true, isTypingEdit("1000", "100"))
+        assertEquals(true, isTypingEdit("100", "1000"))
+        assertEquals(true, isTypingEdit("1,5", "15"))
+        assertEquals(true, isTypingEdit("15", "15"))
+        assertEquals(false, isTypingEdit("60,000", "1000000"))
+        assertEquals(false, isTypingEdit("5", "1000"))
+        assertEquals(false, isTypingEdit("60,000", ""))
     }
 
     @Test

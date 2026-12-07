@@ -12,17 +12,34 @@ import java.util.Locale
  * Whitespace (incl. NBSP / narrow NBSP) is dropped and everything except ASCII digits, ',' and '.' is ignored.
  *
  * [previous] is the field's current raw value and tells typing from pasting:
- * - typing (the text grew by at most one char): every ',' is a '.', the first '.' is the decimal point,
- *   later ones are dropped (so a stray ',' typed into "1.5" never turns it into "15.").
- * - paste (grew by more than one char): separators are parsed smartly, see [parsePastedDecimal].
+ * - typing (exactly one char inserted, or a contiguous range deleted): every ',' is a '.', the first '.'
+ *   is the decimal point, later ones are dropped (so a stray ',' typed into "1.5" never turns it into "15.").
+ * - anything else (paste, paste over a selection, autofill): separators are parsed smartly,
+ *   see [parsePastedDecimal].
  */
 fun normalizeDecimalInput(input: String, previous: String = ""): String =
     normalizeDecimalInput(input, previous, localeGroupingSeparator())
 
 internal fun normalizeDecimalInput(input: String, previous: String, groupingSeparator: Char): String {
     val cleaned = input.filter { it in '0'..'9' || it == ',' || it == '.' }
-    return if (input.length - previous.length > 1) parsePastedDecimal(cleaned, groupingSeparator)
-    else parseTypedDecimal(cleaned)
+    return if (isTypingEdit(input, previous)) parseTypedDecimal(cleaned)
+    else parsePastedDecimal(cleaned, groupingSeparator)
+}
+
+/**
+ * True when [input] is [previous] with exactly one char inserted, or with one contiguous range deleted
+ * (or unchanged). A replaced selection (e.g. select-all + paste) is not typing, even if it is shorter.
+ */
+internal fun isTypingEdit(input: String, previous: String): Boolean {
+    if (input == previous) return true
+    val prefix = input.commonPrefixWith(previous).length
+    return when {
+        input.length == previous.length + 1 ->
+            input.removeRange(prefix, prefix + 1) == previous
+        input.length < previous.length ->
+            previous.removeRange(prefix, prefix + (previous.length - input.length)) == input
+        else -> false
+    }
 }
 
 private fun localeGroupingSeparator(): Char =
