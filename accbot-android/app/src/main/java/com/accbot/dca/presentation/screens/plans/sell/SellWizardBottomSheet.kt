@@ -41,6 +41,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -340,12 +341,32 @@ private fun SellInfoBlock(state: SellWizardViewModel.UiState) {
 
 @Composable
 private fun AvgBuyField(state: SellWizardViewModel.UiState, vm: SellWizardViewModel) {
-    Text(
-        stringResource(R.string.sell_wizard_avg_buy),
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold
-    )
-    Spacer(Modifier.height(4.dp))
+    var showInfo by rememberSaveable { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.sell_wizard_avg_buy),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold
+        )
+        IconButton(onClick = { showInfo = true }, modifier = Modifier.size(32.dp)) {
+            Icon(
+                Icons.Filled.Info,
+                contentDescription = stringResource(R.string.sell_wizard_avg_buy_info_title),
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    if (showInfo) {
+        AlertDialog(
+            onDismissRequest = { showInfo = false },
+            title = { Text(stringResource(R.string.sell_wizard_avg_buy_info_title)) },
+            text = { Text(stringResource(R.string.sell_wizard_avg_buy_info_text)) },
+            confirmButton = {
+                TextButton(onClick = { showInfo = false }) { Text(stringResource(android.R.string.ok)) }
+            }
+        )
+    }
     OutlinedTextField(
         value = state.avgBuyPriceInput,
         onValueChange = { vm.setAvgBuyPrice(normalizeDecimalInput(it, state.avgBuyPriceInput)) },
@@ -368,15 +389,17 @@ private fun AvgBuyField(state: SellWizardViewModel.UiState, vm: SellWizardViewMo
         },
         supportingText = {
             Text(
-                stringResource(
-                    when {
-                        state.avgBuyPriceAuto == null && state.avgBuyPriceInput.isBlank() ->
-                            R.string.sell_wizard_avg_buy_helper_required
-                        state.avgBuyPriceManual ->
-                            R.string.sell_wizard_avg_buy_helper_manual
-                        else -> R.string.sell_wizard_avg_buy_helper_auto
-                    }
-                )
+                when {
+                    state.avgBuyPriceAuto == null && state.avgBuyPriceInput.isBlank() ->
+                        stringResource(R.string.sell_wizard_avg_buy_helper_required)
+                    state.avgBuyPriceManual ->
+                        stringResource(R.string.sell_wizard_avg_buy_helper_manual)
+                    else -> stringResource(
+                        R.string.sell_wizard_avg_buy_helper_auto,
+                        NumberFormatters.crypto(state.availableToSell),
+                        state.crypto
+                    )
+                }
             )
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -624,6 +647,10 @@ private fun OrderSummary(state: SellWizardViewModel.UiState) {
             stringResource(R.string.sell_wizard_summary_fee),
             "-${NumberFormatters.fiat(s.feeAmount)} ${state.fiat} ($feePct %)"
         )
+        InfoRow(
+            stringResource(R.string.sell_wizard_summary_net_proceeds),
+            "${NumberFormatters.fiat(s.netProceeds)} ${state.fiat}"
+        )
     }
     if (s.netProfit != null && s.netProfitPct != null) {
         InfoRow(
@@ -804,7 +831,10 @@ private fun SellConfirmStep(
         } else {
             SummaryRow(stringResource(R.string.sell_wizard_confirm_amount), "${NumberFormatters.crypto(amountBD)} ${state.crypto}")
             SummaryRow(stringResource(R.string.sell_wizard_confirm_limit_price), "${NumberFormatters.fiat(priceBD)} ${state.fiat}")
-            SummaryRow(stringResource(R.string.sell_wizard_confirm_proceeds), "${NumberFormatters.fiat(proceeds)} ${state.fiat}")
+            SummaryRow(
+                stringResource(R.string.sell_wizard_confirm_proceeds),
+                "${NumberFormatters.fiat(state.summary?.netProceeds ?: proceeds)} ${state.fiat}"
+            )
             val confirmProfit = state.summary?.netProfit
             val confirmPct = state.summary?.netProfitPct
             SummaryRow(
