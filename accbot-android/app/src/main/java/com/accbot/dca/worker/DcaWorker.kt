@@ -261,7 +261,7 @@ class DcaWorker @AssistedInject constructor(
                     val allBuys24h = if (!isAutomatic && tokenAccepted == null) {
                         database.transactionDao().countCompletedBuysSinceSync(plan.id, since24h)
                     } else 0
-                    val expectedPerDay = BuySafetyPolicy.expectedBuysPerDay(effectiveIntervalMinutes(plan))
+                    val expectedPerDay = BuySafetyPolicy.expectedBuysPerDay(BuySafetyPolicy.effectiveIntervalMinutes(plan))
                     val allowance = if (forceRun) repeatCount else 0
                     val gate = BuySafetyPolicy.decide(
                         isAutomatic = isAutomatic,
@@ -418,7 +418,7 @@ class DcaWorker @AssistedInject constructor(
                                 checkWithdrawalThreshold(plan, api)
                                 checkLowBalance(
                                     api, plan.exchange.displayName, plan.fiat, plan.amount,
-                                    effectiveIntervalMinutes(plan), plan.id, plan.connectionId
+                                    BuySafetyPolicy.effectiveIntervalMinutes(plan), plan.id, plan.connectionId
                                 )
                             }
                         }
@@ -582,14 +582,6 @@ class DcaWorker @AssistedInject constructor(
             now.plus(Duration.ofMinutes(plan.frequency.intervalMinutes))
         }
     }
-
-    /** Best-effort minutes between executions, used by the runaway circuit breaker. */
-    private fun effectiveIntervalMinutes(plan: DcaPlanEntity): Long =
-        if (plan.cronExpression != null) {
-            CronUtils.getIntervalMinutesEstimate(plan.cronExpression) ?: 1440L
-        } else {
-            plan.frequency.intervalMinutes
-        }
 
     private suspend fun checkWithdrawalThreshold(plan: DcaPlanEntity, api: ExchangeApi) {
         try {

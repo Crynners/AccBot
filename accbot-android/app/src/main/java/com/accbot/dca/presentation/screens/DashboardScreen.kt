@@ -224,6 +224,40 @@ fun DashboardScreen(
         )
     }
 
+    if (uiState.runNowConfirm.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissRunSelectedConfirm() },
+            title = { Text(stringResource(R.string.buy_now_over_limit_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.run_now_over_limit_intro))
+                    uiState.runNowConfirm.forEach { (label, check) ->
+                        Text(
+                            stringResource(
+                                R.string.run_now_over_limit_item,
+                                label,
+                                check.buysLast24h,
+                                check.spentLast24h.toPlainString(),
+                                check.fiat
+                            ),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.confirmRunSelected() }) {
+                    Text(stringResource(R.string.buy_now_over_limit_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissRunSelectedConfirm() }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         contentWindowInsets = WindowInsets(0.dp, 0.dp, 0.dp, 0.dp),

@@ -17,6 +17,8 @@ import com.accbot.dca.domain.usecase.ImportRange
 import com.accbot.dca.domain.usecase.ApiImportResultState
 import com.accbot.dca.domain.usecase.CalculatePlanPnLUseCase
 import com.accbot.dca.domain.usecase.CancelSellOrderUseCase
+import com.accbot.dca.domain.usecase.CheckManualBuyAllowanceUseCase
+import com.accbot.dca.domain.usecase.ManualBuyCheck
 import com.accbot.dca.domain.usecase.ImportTradeHistoryUseCase
 import com.accbot.dca.domain.usecase.ResolvePendingTransactionsUseCase
 import com.accbot.dca.exchange.ExchangeApiFactory
@@ -32,6 +34,7 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.math.BigDecimal
+import java.util.UUID
 import java.math.RoundingMode
 import java.time.Instant
 import javax.inject.Inject
@@ -71,7 +74,9 @@ data class PlanDetailsUiState(
      * the given number of open sell orders. UI should show a blocking dialog explaining the
      * user must cancel them first.
      */
-    val deleteBlockedOpenOrders: Boolean = false
+    val deleteBlockedOpenOrders: Boolean = false,
+    /** Non-null while the "Buy now" dialog is open; carries the 24h check that picks its variant. */
+    val buyNowConfirm: ManualBuyCheck? = null
 )
 
 @HiltViewModel
@@ -87,7 +92,8 @@ class PlanDetailsViewModel @Inject constructor(
     private val importTradeHistoryUseCase: ImportTradeHistoryUseCase,
     private val calculatePlanPnLUseCase: CalculatePlanPnLUseCase,
     private val cancelSellOrderUseCase: CancelSellOrderUseCase,
-    private val resolvePendingTransactionsUseCase: ResolvePendingTransactionsUseCase
+    private val resolvePendingTransactionsUseCase: ResolvePendingTransactionsUseCase,
+    private val checkManualBuyAllowance: CheckManualBuyAllowanceUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlanDetailsUiState())
@@ -374,11 +380,34 @@ class PlanDetailsViewModel @Inject constructor(
         }
     }
 
-    /** One extra purchase right now (same path as the dashboard "Run now" for one plan). */
-    fun buyNow() {
+    /** Computes the 24h check and opens the "Buy now" dialog (plain or over-limit variant). */
+    fun requestBuyNow() {
         val plan = _uiState.value.plan ?: return
         if (!plan.isEnabled) return
-        DcaWorker.runPlan(context, plan.id)
+        viewModelScope.launch {
+            val check = checkManualBuyAllowance(plan.id)
+            _uiState.update { it.copy(buyNowConfirm = check) }
+        }
+    }
+
+    fun dismissBuyNow() {
+        _uiState.update { it.copy(buyNowConfirm = null) }
+    }
+
+    /**
+     * One extra purchase right now. Above the safety limit the user has just confirmed, so a
+     * fresh one-shot token lets exactly this buy through the worker's circuit breaker.
+     */
+    fun confirmBuyNow() {
+        val plan = _uiState.value.plan ?: return
+        val check = _uiState.value.buyNowConfirm
+        _uiState.update { it.copy(buyNowConfirm = null) }
+        if (!plan.isEnabled) return
+        if (check?.needsConfirmation == true) {
+            DcaWorker.runPlan(context, plan.id, confirmToken = UUID.randomUUID().toString())
+        } else {
+            DcaWorker.runPlan(context, plan.id)
+        }
         _snackbar.tryEmit(context.getString(R.string.dashboard_dca_triggered))
     }
 

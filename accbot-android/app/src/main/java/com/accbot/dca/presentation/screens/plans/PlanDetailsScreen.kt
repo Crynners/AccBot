@@ -70,7 +70,6 @@ fun PlanDetailsScreen(
     var deleteTransactionsConfirmText by rememberSaveable { mutableStateOf("") }
     var dangerZoneExpanded by rememberSaveable { mutableStateOf(false) }
     var sellWizardOpen by rememberSaveable { mutableStateOf(false) }
-    var showBuyNowDialog by rememberSaveable { mutableStateOf(false) }
     var configExpanded by rememberSaveable { mutableStateOf(false) }
     var balanceExpanded by rememberSaveable { mutableStateOf(true) }
     var shareDialogOpen by rememberSaveable { mutableStateOf(false) }
@@ -242,29 +241,48 @@ fun PlanDetailsScreen(
         )
     }
 
-    if (showBuyNowDialog) {
+    uiState.buyNowConfirm?.let { check ->
         uiState.plan?.let { plan ->
+            val overLimit = check.needsConfirmation
             AlertDialog(
-                onDismissRequest = { showBuyNowDialog = false },
-                title = { Text(stringResource(R.string.plan_details_buy_now_title)) },
-                text = {
+                onDismissRequest = { viewModel.dismissBuyNow() },
+                title = {
                     Text(
                         stringResource(
-                            R.string.plan_details_buy_now_message,
-                            "${plan.amount.toPlainString()} ${plan.fiat}",
-                            plan.crypto,
-                            plan.exchange.displayName
+                            if (overLimit) R.string.buy_now_over_limit_title else R.string.plan_details_buy_now_title
                         )
                     )
                 },
+                text = {
+                    Text(
+                        if (overLimit) {
+                            stringResource(
+                                R.string.buy_now_over_limit_message,
+                                check.buysLast24h,
+                                check.spentLast24h.toPlainString(),
+                                check.fiat
+                            )
+                        } else {
+                            stringResource(
+                                R.string.plan_details_buy_now_message,
+                                "${plan.amount.toPlainString()} ${plan.fiat}",
+                                plan.crypto,
+                                plan.exchange.displayName
+                            )
+                        }
+                    )
+                },
                 confirmButton = {
-                    TextButton(onClick = {
-                        showBuyNowDialog = false
-                        viewModel.buyNow()
-                    }) { Text(stringResource(R.string.plan_details_buy_now)) }
+                    TextButton(onClick = { viewModel.confirmBuyNow() }) {
+                        Text(
+                            stringResource(
+                                if (overLimit) R.string.buy_now_over_limit_confirm else R.string.plan_details_buy_now
+                            )
+                        )
+                    }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showBuyNowDialog = false }) { Text(stringResource(R.string.common_cancel)) }
+                    TextButton(onClick = { viewModel.dismissBuyNow() }) { Text(stringResource(R.string.common_cancel)) }
                 }
             )
         }
@@ -296,7 +314,7 @@ fun PlanDetailsScreen(
                     showSell = sellUiVisible,
                     sellEnabled = (planPnL?.currentCryptoHeld ?: BigDecimal.ZERO) > BigDecimal.ZERO,
                     onToggle = { viewModel.togglePlanEnabled() },
-                    onBuyNow = { showBuyNowDialog = true },
+                    onBuyNow = { viewModel.requestBuyNow() },
                     onSell = { sellWizardOpen = true }
                 )
             }

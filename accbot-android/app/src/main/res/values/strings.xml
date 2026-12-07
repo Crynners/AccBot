@@ -1317,6 +1317,11 @@
     <string name="plan_details_resume">Resume</string>
     <string name="plan_details_buy_now">Buy now</string>
     <string name="plan_details_sell">Sell</string>
+    <string name="buy_now_over_limit_title">Buy again?</string>
+    <string name="buy_now_over_limit_message">In the last 24 hours this plan already bought %1$d× for %2$s %3$s. Do you really want to buy again?</string>
+    <string name="buy_now_over_limit_confirm">Buy anyway</string>
+    <string name="run_now_over_limit_intro">These plans have already bought a lot in the last 24 hours:</string>
+    <string name="run_now_over_limit_item">%1$s: %2$d× for %3$s %4$s</string>
     <string name="plan_details_buy_now_title">Buy now?</string>
     <string name="plan_details_buy_now_message">AccBot sends a purchase of %2$s for %1$s to %3$s right away. The next purchase is then scheduled from the plan\'s frequency.</string>
 </resources>

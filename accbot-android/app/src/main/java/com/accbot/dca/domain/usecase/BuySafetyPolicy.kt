@@ -1,5 +1,8 @@
 package com.accbot.dca.domain.usecase
 
+import com.accbot.dca.data.local.DcaPlanEntity
+import com.accbot.dca.domain.util.CronUtils
+
 /**
  * Pure guard-rails that bound how often a single DCA plan can place orders, independent of
  * the root cause. Two layers:
@@ -23,6 +26,14 @@ object BuySafetyPolicy {
         return (MINUTES_PER_DAY / intervalMinutes).coerceAtLeast(1).toInt()
     }
 
+    /** Best-effort minutes between executions; shared by the worker and the manual buy check. */
+    fun effectiveIntervalMinutes(plan: DcaPlanEntity): Long =
+        if (plan.cronExpression != null) {
+            CronUtils.getIntervalMinutesEstimate(plan.cronExpression) ?: 1440L
+        } else {
+            plan.frequency.intervalMinutes
+        }
+
     fun isRunaway(buysLast24h: Int, expectedBuysPerDay: Int): Boolean {
         val cap = maxOf(expectedBuysPerDay * RUNAWAY_FACTOR, expectedBuysPerDay + 2)
         return buysLast24h > cap
@@ -30,9 +41,11 @@ object BuySafetyPolicy {
 
     /**
      * True when a manual "Buy now" should ask for an explicit confirmation: the buy about to
-     * be placed would push the plan over the forced-run limit (`expected + 1`, the same
-     * allowance the worker gives an unconfirmed single manual buy). Counts every exchange buy
-     * of the plan in the last 24h (scheduled and manual, not hand-entered rows).
+     * be placed would cross the normal runaway limit. The worker skips an UNCONFIRMED manual
+     * buy only at `isRunaway(all, expected + 1)`, i.e. one buy later, so the UI deliberately
+     * asks one buy earlier than the worker would refuse (the thresholds are NOT identical).
+     * Counts every exchange buy of the plan in the last 24h (scheduled and manual, not
+     * hand-entered rows).
      */
     fun manualBuyNeedsConfirmation(buysLast24h: Int, expectedBuysPerDay: Int): Boolean =
         isRunaway(buysLast24h + 1, expectedBuysPerDay + 1)

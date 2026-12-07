@@ -22,6 +22,8 @@ import com.accbot.dca.domain.model.DcaPlan
 import com.accbot.dca.domain.model.DcaStrategy
 import com.accbot.dca.domain.model.StrategyMultiplierResult
 import com.accbot.dca.domain.usecase.CalculateStrategyMultiplierUseCase
+import com.accbot.dca.domain.usecase.CheckManualBuyAllowanceUseCase
+import com.accbot.dca.domain.usecase.ManualBuyCheck
 import com.accbot.dca.domain.usecase.RefreshSharedPlansUseCase
 import com.accbot.dca.domain.share.SharedPlan
 import com.accbot.dca.data.local.SharedPlanStore
@@ -122,6 +124,8 @@ data class DashboardUiState(
     val isSandboxMode: Boolean = false,
     val runNowTriggered: Boolean = false,
     val showRunNowSheet: Boolean = false,
+    /** Plans above the 24h safety limit awaiting one summary confirmation: (plan label, check). */
+    val runNowConfirm: List<Pair<String, ManualBuyCheck>> = emptyList(),
     val fearGreedData: FearGreedData? = null,
     val athDataByCrypto: Map<String, CryptoData> = emptyMap(),
     val isMarketDataLoading: Boolean = false,
@@ -164,7 +168,8 @@ class DashboardViewModel @Inject constructor(
     private val exchangeConnectionDao: ExchangeConnectionDao,
     private val calculateStrategyMultiplier: CalculateStrategyMultiplierUseCase,
     private val refreshSharedPlans: RefreshSharedPlansUseCase,
-    private val sharedPlanStore: SharedPlanStore
+    private val sharedPlanStore: SharedPlanStore,
+    private val checkManualBuyAllowance: CheckManualBuyAllowanceUseCase
 ) : AndroidViewModel(application) {
 
     companion object {
@@ -825,16 +830,64 @@ class DashboardViewModel @Inject constructor(
         _uiState.update { it.copy(showRunNowSheet = false) }
     }
 
+    /** Selection waiting for the over-limit confirmation, and which of it needs a token. */
+    private var pendingRunPlanIds: List<Long> = emptyList()
+    private var pendingOverLimitIds: Set<Long> = emptySet()
+
     fun runSelectedPlans(planIds: List<Long>) {
         hideRunNowSheet()
         if (planIds.isEmpty()) return
+        viewModelScope.launch {
+            val checks = planIds.associateWith { checkManualBuyAllowance(it) }
+            val over = checks.filterValues { it.needsConfirmation }
+            if (over.isEmpty()) {
+                dispatchRun(planIds, emptySet())
+                return@launch
+            }
+            val plansById = _uiState.value.activePlans.associateBy { it.plan.id }
+            pendingRunPlanIds = planIds
+            pendingOverLimitIds = over.keys
+            _uiState.update {
+                it.copy(
+                    runNowConfirm = over.map { (id, check) ->
+                        val plan = plansById[id]?.plan
+                        val label = plan?.name?.takeIf { n -> n.isNotBlank() }
+                            ?: plan?.let { p -> "${p.crypto}/${p.fiat}" }
+                            ?: id.toString()
+                        label to check
+                    }
+                )
+            }
+        }
+    }
+
+    fun confirmRunSelected() {
+        val ids = pendingRunPlanIds
+        val over = pendingOverLimitIds
+        pendingRunPlanIds = emptyList()
+        pendingOverLimitIds = emptySet()
+        _uiState.update { it.copy(runNowConfirm = emptyList()) }
+        if (ids.isNotEmpty()) dispatchRun(ids, over)
+    }
+
+    fun dismissRunSelectedConfirm() {
+        pendingRunPlanIds = emptyList()
+        pendingOverLimitIds = emptySet()
+        _uiState.update { it.copy(runNowConfirm = emptyList()) }
+    }
+
+    /** Plans in [overLimitIds] were confirmed by the user and get a one-shot token each. */
+    private fun dispatchRun(planIds: List<Long>, overLimitIds: Set<Long>) {
         val allEnabled = _uiState.value.activePlans
             .filter { it.plan.isEnabled }
             .map { it.plan.id }
-        if (planIds.toSet() == allEnabled.toSet()) {
+        if (overLimitIds.isEmpty() && planIds.toSet() == allEnabled.toSet()) {
             DcaWorker.runNow(application)
         } else {
-            planIds.forEach { DcaWorker.runPlan(application, it) }
+            planIds.forEach {
+                val token = if (it in overLimitIds) java.util.UUID.randomUUID().toString() else null
+                DcaWorker.runPlan(application, it, confirmToken = token)
+            }
         }
         _uiState.update { it.copy(runNowTriggered = true) }
     }
