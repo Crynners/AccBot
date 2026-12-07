@@ -52,10 +52,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.AnnotatedString
+import com.accbot.dca.presentation.components.AmountVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -349,7 +347,7 @@ private fun AvgBuyField(state: SellWizardViewModel.UiState, vm: SellWizardViewMo
     OutlinedTextField(
         value = state.avgBuyPriceInput,
         onValueChange = vm::setAvgBuyPrice,
-        visualTransformation = ThousandSeparator,
+        visualTransformation = AmountVisualTransformation,
         trailingIcon = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (state.avgBuyPriceManual && state.avgBuyPriceAuto != null) {
@@ -492,7 +490,7 @@ private fun PriceField(
     OutlinedTextField(
         value = state.priceInput,
         onValueChange = vm::setPrice,
-        visualTransformation = ThousandSeparator,
+        visualTransformation = AmountVisualTransformation,
         isError = priceError != null,
         supportingText = priceError?.let { err ->
             { Text(err.localizedText(), color = MaterialTheme.colorScheme.error) }
@@ -542,7 +540,7 @@ private fun NetField(
     OutlinedTextField(
         value = state.netInput,
         onValueChange = if (state.ladderEnabled) vm::setLadderNetTarget else vm::setNetFiat,
-        visualTransformation = ThousandSeparator,
+        visualTransformation = AmountVisualTransformation,
         isError = !state.ladderEnabled && netError != null,
         supportingText = netError?.takeIf { !state.ladderEnabled }?.let { err ->
             { Text(err.localizedText(), color = MaterialTheme.colorScheme.error) }
@@ -978,7 +976,7 @@ private fun LadderControls(state: SellWizardViewModel.UiState, vm: SellWizardVie
     // From / To
     Spacer(Modifier.height(8.dp))
     val rangeTransform = if (state.ladderRangeMode == SellWizardViewModel.LadderRangeMode.PRICE)
-        ThousandSeparator else VisualTransformation.None
+        AmountVisualTransformation else VisualTransformation.None
     val rangeError = state.ladderHardError != null
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
@@ -1090,50 +1088,6 @@ private fun LadderPreviewTable(
             modifier = Modifier.padding(top = 4.dp)
         )
     }
-}
-
-/**
- * Locale-aware thousand-separator visual transformation. The user keeps typing raw digits
- * (with '.' or ',' for decimal); only the visual presentation is grouped using the active
- * locale's grouping separator (e.g. CS uses non-breaking space, EN uses ',').
- */
-private val ThousandSeparator: VisualTransformation = VisualTransformation { text ->
-    val raw = text.text
-    if (raw.isEmpty()) return@VisualTransformation TransformedText(text, OffsetMapping.Identity)
-    val groupChar = java.text.DecimalFormatSymbols.getInstance(java.util.Locale.getDefault()).groupingSeparator
-    val transformed = formatThousands(raw, groupChar)
-    TransformedText(
-        AnnotatedString(transformed),
-        object : OffsetMapping {
-            override fun originalToTransformed(offset: Int): Int {
-                if (offset <= 0) return 0
-                val capped = offset.coerceAtMost(raw.length)
-                return formatThousands(raw.substring(0, capped), groupChar).length
-            }
-
-            override fun transformedToOriginal(offset: Int): Int {
-                if (offset <= 0) return 0
-                if (offset >= transformed.length) return raw.length
-                var seen = 0
-                var orig = 0
-                for (ch in transformed) {
-                    if (seen >= offset) break
-                    seen++
-                    if (ch != groupChar) orig++
-                }
-                return orig.coerceAtMost(raw.length)
-            }
-        }
-    )
-}
-
-private fun formatThousands(s: String, groupChar: Char): String {
-    val dotIdx = s.indexOfAny(charArrayOf('.', ','))
-    val intPart = if (dotIdx >= 0) s.substring(0, dotIdx) else s
-    val rest = if (dotIdx >= 0) s.substring(dotIdx) else ""
-    val grouped = if (intPart.length <= 3) intPart
-                  else intPart.reversed().chunked(3).joinToString(groupChar.toString()).reversed()
-    return grouped + rest
 }
 
 @Composable
