@@ -400,7 +400,7 @@
     <string name="add_plan_create">Vytvořit DCA plán</string>
     <string name="add_plan_title_sell_only">Vytvořit plán pro prodej</string>
     <string name="add_plan_create_sell_only">Vytvořit plán pro prodej</string>
-    <string name="manual_entry_date_required_hint">Vyber datum, kdy jsi krypto získal.</string>
+    <string name="manual_entry_date_required_hint">Vyber datum nabytí.</string>
     <string name="add_plan_monthly_estimate">Měsíční odhad</string>
     <string name="add_plan_monthly_approx">~%1$s %2$s/měsíc</string>
     <string name="add_plan_monthly_range">%1$s – %2$s %3$s/měsíc</string>
