@@ -155,6 +155,16 @@ private fun SelectDataStep(
         onCheckedChange = { viewModel.setIncludeTransactions(it) }
     )
 
+    // Manual entries (opening positions)
+    DataOptionCard(
+        title = stringResource(R.string.backup_include_manual_entries, counts.manualEntries),
+        subtitle = stringResource(R.string.backup_include_manual_entries_hint),
+        count = null,
+        checked = uiState.includeManualEntries,
+        enabled = counts.manualEntries > 0,
+        onCheckedChange = { viewModel.setIncludeManualEntries(it) }
+    )
+
     // Notifications
     DataOptionCard(
         title = stringResource(R.string.backup_include_notifications),

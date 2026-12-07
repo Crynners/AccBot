@@ -265,6 +265,54 @@ class BackupPlanRoundTripTest {
         assertFalse(tx.isManualEntry)
     }
 
+    private suspend fun seedRegularAndManual(): Long {
+        val connectionId = db.exchangeConnectionDao().insert(ExchangeConnectionEntity(exchange = Exchange.COINMATE))
+        val planId = db.dcaPlanDao().insertPlan(plan(connectionId, "Prodej", 0))
+        val base = TransactionEntity(
+            planId = planId, exchange = Exchange.COINMATE, connectionId = connectionId,
+            crypto = "BTC", fiat = "CZK", fiatAmount = BigDecimal("150"),
+            cryptoAmount = BigDecimal("0.0001"), price = BigDecimal("1500000"),
+            fee = BigDecimal.ZERO, status = TransactionStatus.COMPLETED
+        )
+        db.transactionDao().insertTransaction(base.copy(exchangeOrderId = "regular"))
+        db.transactionDao().insertTransaction(base.copy(
+            exchangeOrderId = null, isManualEntry = true, cryptoAmount = BigDecimal("0.5"),
+            price = BigDecimal("1000000"), executedAt = Instant.parse("2025-03-01T10:15:30.123Z")
+        ))
+        return planId
+    }
+
+    @Test
+    fun `backup with only manual entries`() = runTest {
+        seedRegularAndManual()
+
+        val backup = collector.collect(BackupExportOptions(includeTransactions = false, includeManualEntries = true))
+
+        assertEquals(listOf(true), backup.transactions.map { it.isManualEntry })
+        assertEquals(1, db.transactionDao().getManualEntryCount())
+    }
+
+    @Test
+    fun `manual entries off excludes them`() = runTest {
+        seedRegularAndManual()
+
+        val backup = collector.collect(BackupExportOptions(includeTransactions = true, includeManualEntries = false))
+
+        assertEquals(listOf("regular"), backup.transactions.map { it.exchangeOrderId })
+    }
+
+    @Test
+    fun `restoring the same backup twice does not duplicate manual entries`() = runTest {
+        val planId = seedRegularAndManual()
+        val backup = collector.collect(BackupExportOptions(includeTransactions = false, includeManualEntries = true))
+
+        repeat(2) {
+            importer.restore(backup, "prod", RestoreMode.Merge) as RestoreBackupResult.RestoreComplete
+        }
+
+        assertEquals(1, db.transactionDao().getManualEntriesForPlan(planId).size)
+    }
+
     private fun plan(connectionId: Long, name: String, displayOrder: Int) = DcaPlanEntity(
         exchange = Exchange.COINMATE,
         connectionId = connectionId,

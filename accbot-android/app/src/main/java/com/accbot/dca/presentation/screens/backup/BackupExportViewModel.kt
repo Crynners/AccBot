@@ -27,6 +27,7 @@ data class BackupExportUiState(
     val dataCounts: BackupDataCounts = BackupDataCounts(),
     val includeCredentials: Boolean = false,
     val includeTransactions: Boolean = false,
+    val includeManualEntries: Boolean = true,
     val includeNotifications: Boolean = false,
     val includeWithdrawals: Boolean = false,
     val encryptionMode: EncryptionMode = EncryptionMode.Password,
@@ -72,6 +73,10 @@ class BackupExportViewModel @Inject constructor(
 
     fun setIncludeTransactions(include: Boolean) {
         _uiState.update { it.copy(includeTransactions = include) }
+    }
+
+    fun setIncludeManualEntries(include: Boolean) {
+        _uiState.update { it.copy(includeManualEntries = include) }
     }
 
     fun setIncludeNotifications(include: Boolean) {
@@ -141,6 +146,7 @@ class BackupExportViewModel @Inject constructor(
             val options = BackupExportOptions(
                 includeCredentials = state.includeCredentials,
                 includeTransactions = state.includeTransactions,
+                includeManualEntries = state.includeManualEntries,
                 includeNotifications = state.includeNotifications,
                 includeWithdrawals = state.includeWithdrawals,
                 encryptionMode = state.encryptionMode,

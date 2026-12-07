@@ -231,7 +231,11 @@ class BackupDataRestorer @Inject constructor(
                         )
                         if (existing != null) continue // Already imported on this connection, skip
                     }
-                    transactionDao.insertTransaction(tx.toEntity(remappedPlanId, connectionId))
+                    val entity = tx.toEntity(remappedPlanId, connectionId)
+                    if (entity.isManualEntry && transactionDao.findManualEntries(remappedPlanId, entity.executedAt).any {
+                            it.cryptoAmount.compareTo(entity.cryptoAmount) == 0 && it.price.compareTo(entity.price) == 0
+                        }) continue // Same manual entry already present (restoring the same backup twice)
+                    transactionDao.insertTransaction(entity)
                 }
 
                 // 3. Insert withdrawals with remapped planId

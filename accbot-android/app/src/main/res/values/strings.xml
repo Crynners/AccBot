@@ -248,6 +248,8 @@
     <string name="backup_include_credentials">Exchange Credentials</string>
     <string name="backup_include_credentials_hint">Encryption required</string>
     <string name="backup_include_transactions">Transactions</string>
+    <string name="backup_include_manual_entries">Manual entries (%1$d)</string>
+    <string name="backup_include_manual_entries_hint">Opening positions you entered by hand. They cannot be reloaded from the exchange.</string>
     <string name="backup_include_notifications">Notifications</string>
     <string name="backup_include_withdrawals">Withdrawals</string>
     <string name="backup_encryption_password">Password</string>

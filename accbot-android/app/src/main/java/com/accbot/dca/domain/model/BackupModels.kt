@@ -222,6 +222,7 @@ data class BackupWithdrawalThreshold(
 data class BackupExportOptions(
     val includeCredentials: Boolean = false,
     val includeTransactions: Boolean = false,
+    val includeManualEntries: Boolean = true,
     val includeNotifications: Boolean = false,
     val includeWithdrawals: Boolean = false,
     val encryptionMode: EncryptionMode = EncryptionMode.Seed,
@@ -278,6 +279,7 @@ data class BackupDataCounts(
     val thresholdCount: Int = 0,
     val credentialCount: Int = 0,
     val transactionCount: Int = 0,
+    val manualEntries: Int = 0,
     val notificationCount: Int = 0,
     val withdrawalCount: Int = 0
 )

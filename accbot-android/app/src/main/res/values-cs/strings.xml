@@ -249,6 +249,8 @@
     <string name="backup_include_credentials">Přístupové údaje k burzám</string>
     <string name="backup_include_credentials_hint">Vyžaduje šifrování</string>
     <string name="backup_include_transactions">Transakce</string>
+    <string name="backup_include_manual_entries">Ruční záznamy (%1$d)</string>
+    <string name="backup_include_manual_entries_hint">Počáteční stavy zadané ručně. Z burzy je znovu načíst nejde.</string>
     <string name="backup_include_notifications">Oznámení</string>
     <string name="backup_include_withdrawals">Výběry</string>
     <string name="backup_encryption_password">Heslo</string>
