@@ -1166,6 +1166,9 @@
     <string name="sell_wizard_ladder_range_profit">Profit %</string>
     <string name="sell_wizard_ladder_amount_equal_crypto">Equal crypto</string>
     <string name="sell_wizard_ladder_amount_equal_fiat">Equal fiat</string>
+    <string name="sell_wizard_ladder_total_with_profit">If fully filled: proceeds %1$s %3$s · profit %2$s %3$s (%4$s)</string>
+    <string name="sell_wizard_net_profit_line">= profit %1$s %2$s (%3$s)</string>
+    <string name="sell_wizard_confirm_profit">Profit (after fees):</string>
     <string name="sell_wizard_ladder_preview_total">Total at full fill</string>
     <string name="sell_wizard_ladder_outcome_all">All %1$d orders placed</string>
     <string name="sell_wizard_ladder_outcome_partial">Placed %1$d of %2$d. Stopped: %3$s</string>

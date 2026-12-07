@@ -1172,6 +1172,9 @@
     <string name="sell_wizard_ladder_range_profit">Zisk %</string>
     <string name="sell_wizard_ladder_amount_equal_crypto">Stejné množství</string>
     <string name="sell_wizard_ladder_amount_equal_fiat">Stejný výnos</string>
+    <string name="sell_wizard_ladder_total_with_profit">Při plném vyplnění: výnos %1$s %3$s · zisk %2$s %3$s (%4$s)</string>
+    <string name="sell_wizard_net_profit_line">= zisk %1$s %2$s (%3$s)</string>
+    <string name="sell_wizard_confirm_profit">Zisk (po poplatcích):</string>
     <string name="sell_wizard_ladder_preview_total">Celkem při plném vyplnění</string>
     <string name="sell_wizard_ladder_outcome_all">Vytvořeno všech %1$d příkazů</string>
     <string name="sell_wizard_ladder_outcome_partial">Vytvořeno %1$d z %2$d příkazů. Zastaveno: %3$s</string>

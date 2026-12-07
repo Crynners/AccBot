@@ -562,6 +562,29 @@ private fun NetField(
         modifier = Modifier.fillMaxWidth(),
         singleLine = true
     )
+    run {
+        val profit: BigDecimal?
+        val pct: BigDecimal?
+        if (state.ladderEnabled) {
+            val totalAmount = state.ladderPreview.fold(BigDecimal.ZERO) { acc, o -> acc + o.cryptoAmount }
+            val totalNet = state.ladderPreview.fold(BigDecimal.ZERO) { acc, o ->
+                acc + SellProfit.net(o.cryptoAmount, o.limitPrice, state.feeRate)
+            }
+            profit = if (state.ladderPreview.isEmpty()) null else SellProfit.profit(totalAmount, totalNet, state.avgBuyPrice)
+            pct = SellProfit.profitPct(totalAmount, profit, state.avgBuyPrice)
+        } else {
+            profit = state.summary?.netProfit
+            pct = state.summary?.netProfitPct
+        }
+        if (profit != null && pct != null) {
+            Text(
+                stringResource(R.string.sell_wizard_net_profit_line, signedFiat(profit), state.fiat, signedPct(pct)),
+                style = MaterialTheme.typography.bodySmall,
+                color = profitColor(profit) ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
     if (!state.ladderEnabled) {
         Text(
             stringResource(R.string.sell_wizard_net_preset_label),
@@ -788,6 +811,15 @@ private fun SellConfirmStep(
             SummaryRow(stringResource(R.string.sell_wizard_confirm_amount), "${NumberFormatters.crypto(amountBD)} ${state.crypto}")
             SummaryRow(stringResource(R.string.sell_wizard_confirm_limit_price), "${NumberFormatters.fiat(priceBD)} ${state.fiat}")
             SummaryRow(stringResource(R.string.sell_wizard_confirm_proceeds), "${NumberFormatters.fiat(proceeds)} ${state.fiat}")
+            val confirmProfit = state.summary?.netProfit
+            val confirmPct = state.summary?.netProfitPct
+            SummaryRow(
+                stringResource(R.string.sell_wizard_confirm_profit),
+                if (confirmProfit != null && confirmPct != null) {
+                    "${signedFiat(confirmProfit)} ${state.fiat} (${signedPct(confirmPct)})"
+                } else "-",
+                valueColor = confirmProfit?.let { profitColor(it) }
+            )
         }
 
         LossBannerSection(state)
@@ -888,7 +920,7 @@ private fun SellConfirmStep(
 }
 
 @Composable
-private fun SummaryRow(label: String, value: String) {
+private fun SummaryRow(label: String, value: String, valueColor: Color? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -903,7 +935,8 @@ private fun SummaryRow(label: String, value: String) {
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold
+            fontWeight = FontWeight.SemiBold,
+            color = valueColor ?: Color.Unspecified
         )
     }
 }
@@ -1055,6 +1088,28 @@ private fun LadderControls(state: SellWizardViewModel.UiState, vm: SellWizardVie
     }
 }
 
+private fun formatPct(pct: BigDecimal): String {
+    val nf = java.text.NumberFormat.getNumberInstance(java.util.Locale.getDefault()).apply {
+        minimumFractionDigits = 1
+        maximumFractionDigits = 1
+    }
+    return nf.format(pct.abs())
+}
+
+/** "+1 234,00" / "-5,00" - sign is always explicit, never "+-". */
+private fun signedFiat(v: BigDecimal): String =
+    (if (v.signum() < 0) "-" else "+") + NumberFormatters.fiat(v.abs())
+
+private fun signedPct(v: BigDecimal): String =
+    (if (v.signum() < 0) "-" else "+") + formatPct(v) + " %"
+
+@Composable
+private fun profitColor(v: BigDecimal): Color? = when {
+    v.signum() > 0 -> successColor()
+    v.signum() < 0 -> Error
+    else -> null
+}
+
 @Composable
 private fun LadderPreviewTable(
     preview: List<com.accbot.dca.domain.usecase.LadderOrder>,
@@ -1067,35 +1122,60 @@ private fun LadderPreviewTable(
             Text("#", modifier = Modifier.weight(0.4f), style = MaterialTheme.typography.labelSmall)
             Text(stringResource(R.string.sell_wizard_amount), modifier = Modifier.weight(1.4f), style = MaterialTheme.typography.labelSmall)
             Text(stringResource(R.string.sell_wizard_limit_price), modifier = Modifier.weight(1.6f), style = MaterialTheme.typography.labelSmall)
-            Text(stringResource(R.string.sell_wizard_ladder_table_profit), modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.sell_wizard_ladder_table_profit), modifier = Modifier.weight(1.4f), style = MaterialTheme.typography.labelSmall)
             Text(stringResource(R.string.sell_wizard_ladder_table_net), modifier = Modifier.weight(1.6f), style = MaterialTheme.typography.labelSmall)
         }
         androidx.compose.material3.HorizontalDivider()
         var totalNet = BigDecimal.ZERO
+        var totalAmount = BigDecimal.ZERO
         preview.forEachIndexed { i, o ->
-            val gross = o.cryptoAmount * o.limitPrice
-            val net = gross * (BigDecimal.ONE - feeRate)
-            val profitPctText = if (avg != null && avg > BigDecimal.ZERO) {
-                val pct = (o.limitPrice - avg).divide(avg, 4, RoundingMode.HALF_UP)
-                    .multiply(BigDecimal(100)).setScale(1, RoundingMode.HALF_UP)
-                "${if (pct.signum() >= 0) "+" else ""}${pct.toPlainString()} %"
-            } else "-"
+            val net = SellProfit.net(o.cryptoAmount, o.limitPrice, feeRate)
+            val profit = SellProfit.profit(o.cryptoAmount, net, avg)
+            val pct = SellProfit.profitPct(o.cryptoAmount, profit, avg)
             totalNet += net
+            totalAmount += o.cryptoAmount
             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                 Text("${i + 1}", modifier = Modifier.weight(0.4f), style = MaterialTheme.typography.bodySmall)
                 Text(NumberFormatters.crypto(o.cryptoAmount), modifier = Modifier.weight(1.4f), style = MaterialTheme.typography.bodySmall)
                 Text(NumberFormatters.fiat(o.limitPrice), modifier = Modifier.weight(1.6f), style = MaterialTheme.typography.bodySmall)
-                Text(profitPctText, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                Text(NumberFormatters.fiat(net.setScale(2, RoundingMode.HALF_UP)), modifier = Modifier.weight(1.6f), style = MaterialTheme.typography.bodySmall)
+                Column(modifier = Modifier.weight(1.4f)) {
+                    if (profit != null && pct != null) {
+                        val c = profitColor(profit) ?: Color.Unspecified
+                        Text(signedFiat(profit), style = MaterialTheme.typography.bodySmall, color = c)
+                        Text(signedPct(pct), style = MaterialTheme.typography.labelSmall, color = c)
+                    } else {
+                        Text("-", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Text(NumberFormatters.fiat(net), modifier = Modifier.weight(1.6f), style = MaterialTheme.typography.bodySmall)
             }
         }
         androidx.compose.material3.HorizontalDivider()
-        Text(
-            "${stringResource(R.string.sell_wizard_ladder_preview_total)}: ${NumberFormatters.fiat(totalNet.setScale(2, RoundingMode.HALF_UP))} $fiat",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(top = 4.dp)
-        )
+        val totalNetR = totalNet.setScale(2, RoundingMode.HALF_UP)
+        val totalProfit = SellProfit.profit(totalAmount, totalNetR, avg)
+        val totalPct = SellProfit.profitPct(totalAmount, totalProfit, avg)
+        if (totalProfit != null && totalPct != null) {
+            Text(
+                stringResource(
+                    R.string.sell_wizard_ladder_total_with_profit,
+                    NumberFormatters.fiat(totalNetR),
+                    signedFiat(totalProfit),
+                    fiat,
+                    signedPct(totalPct)
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = profitColor(totalProfit) ?: Color.Unspecified,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        } else {
+            Text(
+                "${stringResource(R.string.sell_wizard_ladder_preview_total)}: ${NumberFormatters.fiat(totalNetR)} $fiat",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
     }
 }
 
