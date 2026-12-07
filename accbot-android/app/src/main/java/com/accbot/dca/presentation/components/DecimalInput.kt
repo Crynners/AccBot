@@ -23,6 +23,14 @@ fun normalizeDecimalInput(input: String): String {
     return sb.toString()
 }
 
+/** Like [normalizeDecimalInput] but keeps one leading '-' (also accepts U+2212 minus). */
+fun normalizeSignedDecimalInput(input: String): String {
+    val t = input.trim()
+    val negative = t.startsWith('-') || t.startsWith('−')
+    val body = normalizeDecimalInput(t)
+    return if (negative) "-$body" else body
+}
+
 /** Groups the integer part by 3 digits and replaces '.' with [decimalSeparator]. */
 fun formatDecimalForDisplay(raw: String, groupingSeparator: Char, decimalSeparator: Char): String {
     val dot = raw.indexOf('.')

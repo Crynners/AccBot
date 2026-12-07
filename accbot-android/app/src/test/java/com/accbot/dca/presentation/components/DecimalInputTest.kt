@@ -59,4 +59,14 @@ class DecimalInputTest {
             }
         }
     }
+
+    @Test
+    fun `signed normalization keeps a single leading minus`() {
+        assertEquals("-5.2", normalizeSignedDecimalInput("-5,2"))
+        assertEquals("-5.2", normalizeSignedDecimalInput("−5.2"))
+        assertEquals("52", normalizeSignedDecimalInput("5-2"))
+        assertEquals("-1", normalizeSignedDecimalInput("--1"))
+        assertEquals("", normalizeSignedDecimalInput(""))
+        assertEquals("-", normalizeSignedDecimalInput("-"))
+    }
 }

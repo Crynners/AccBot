@@ -54,6 +54,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import com.accbot.dca.presentation.components.AmountVisualTransformation
 import com.accbot.dca.presentation.components.normalizeDecimalInput
+import com.accbot.dca.presentation.components.normalizeSignedDecimalInput
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -983,10 +984,13 @@ private fun LadderControls(state: SellWizardViewModel.UiState, vm: SellWizardVie
     val rangeTransform = if (state.ladderRangeMode == SellWizardViewModel.LadderRangeMode.PRICE)
         AmountVisualTransformation else VisualTransformation.None
     val rangeError = state.ladderHardError != null
+    val normalizeRange: (String) -> String =
+        if (state.ladderRangeMode == SellWizardViewModel.LadderRangeMode.PRICE) ::normalizeDecimalInput
+        else ::normalizeSignedDecimalInput
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = state.ladderFromInput,
-            onValueChange = { vm.setLadderFrom(normalizeDecimalInput(it)) },
+            onValueChange = { vm.setLadderFrom(normalizeRange(it)) },
             label = { Text(stringResource(R.string.sell_wizard_ladder_from)) },
             visualTransformation = rangeTransform,
             isError = rangeError,
@@ -996,7 +1000,7 @@ private fun LadderControls(state: SellWizardViewModel.UiState, vm: SellWizardVie
         )
         OutlinedTextField(
             value = state.ladderToInput,
-            onValueChange = { vm.setLadderTo(normalizeDecimalInput(it)) },
+            onValueChange = { vm.setLadderTo(normalizeRange(it)) },
             label = { Text(stringResource(R.string.sell_wizard_ladder_to)) },
             visualTransformation = rangeTransform,
             isError = rangeError,
@@ -1018,7 +1022,7 @@ private fun LadderControls(state: SellWizardViewModel.UiState, vm: SellWizardVie
     Spacer(Modifier.height(8.dp))
     OutlinedTextField(
         value = state.ladderCountInput,
-        onValueChange = { vm.setLadderCount(normalizeDecimalInput(it)) },
+        onValueChange = { vm.setLadderCount(it.filter { c -> c in '0'..'9' }) },
         label = { Text(stringResource(R.string.sell_wizard_ladder_count)) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier.fillMaxWidth(),
