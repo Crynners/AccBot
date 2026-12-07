@@ -15,6 +15,7 @@ import com.accbot.dca.scheduler.DcaAlarmScheduler
 import com.accbot.dca.domain.model.TransactionSide
 import com.accbot.dca.domain.usecase.ApiImportProgress
 import com.accbot.dca.domain.usecase.ImportRange
+import com.accbot.dca.domain.usecase.defaultImportRange
 import com.accbot.dca.domain.usecase.ApiImportResultState
 import com.accbot.dca.domain.usecase.CalculatePlanPnLUseCase
 import com.accbot.dca.domain.usecase.CancelSellOrderUseCase
@@ -540,11 +541,12 @@ class PlanDetailsViewModel @Inject constructor(
         val plan = _uiState.value.plan ?: return
         viewModelScope.launch {
             val lastPurchase = importTradeHistoryUseCase.lastPurchaseAt(plan.id)
+            val range = defaultImportRange(transactionDao.getTransactionsByPlanSync(plan.id))
             _uiState.update {
                 it.copy(
                     showImportDialog = true,
                     importLastPurchaseMillis = lastPurchase?.toEpochMilli(),
-                    importRange = if (lastPurchase != null) ImportRange.SinceLastPurchase else ImportRange.AllHistory
+                    importRange = range
                 )
             }
         }
