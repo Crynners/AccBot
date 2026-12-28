@@ -21,7 +21,7 @@ import java.net.URLDecoder
 import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
-class KrakenTradeHistoryTest {
+internal class KrakenTradeHistoryTest {
 
     private val requests = mutableListOf<Map<String, String>>()
 
@@ -47,7 +47,7 @@ class KrakenTradeHistoryTest {
     @Test
     fun `a page of sells does not end the import`() {
         val page = history(
-            page(4 downTo 3, next = "older", type = "sell"),
+            page(4 downTo 3, next = OLDER_PAGE, type = "sell"),
             page(2 downTo 1, next = null)
         )
 
@@ -56,17 +56,17 @@ class KrakenTradeHistoryTest {
 
     @Test
     fun `every page keeps the start date`() {
-        history(page(2..2, next = "older"), page(1..1, next = null), since = Instant.ofEpochSecond(1_000))
+        history(page(2..2, next = OLDER_PAGE), page(1..1, next = null), since = Instant.ofEpochSecond(1_000))
 
         assertEquals(listOf("1001", "1001"), requests.map { it["start"] })
     }
 
     @Test
     fun `a rate limited later page is retried`() {
-        val page = history(page(2..2, next = "older"), RATE_LIMITED, RATE_LIMITED, page(1..1, next = null))
+        val page = history(page(2..2, next = OLDER_PAGE), RATE_LIMITED, RATE_LIMITED, page(1..1, next = null))
 
         assertEquals(listOf("order1", "order2"), page.trades.map { it.orderId })
-        assertEquals(listOf(null, "older", "older", "older"), requests.map { it["cursor"] })
+        assertEquals(listOf(null, OLDER_PAGE, OLDER_PAGE, OLDER_PAGE), requests.map { it["cursor"] })
     }
 
     @Test
@@ -78,7 +78,7 @@ class KrakenTradeHistoryTest {
     @Test
     fun `a failed later page fails the import instead of returning part of it`() {
         val error = assertThrows(Exception::class.java) {
-            history(page(2..2, next = "older"), """{"error":["EService:Unavailable"]}""")
+            history(page(2..2, next = OLDER_PAGE), """{"error":["EService:Unavailable"]}""")
         }
         assertTrue(error.message!!.contains("EService:Unavailable"))
     }
@@ -121,6 +121,7 @@ class KrakenTradeHistoryTest {
     }
 
     private companion object {
+        const val OLDER_PAGE = "older"
         const val RATE_LIMITED = """{"error":["EAPI:Rate limit exceeded"]}"""
     }
 }

@@ -363,7 +363,7 @@ class KrakenApi(
 
             val next = result.optJSONObject("cursor")
                 ?.takeUnless { it.isNull("next") }?.optString("next")?.takeIf { it.isNotBlank() }
-            if (next != null && next == cursor) throw Exception("Kraken returned the same history page twice")
+            check(next == null || next != cursor) { "Kraken returned the same history page twice" }
             cursor = next
         } while (cursor != null)
 
@@ -371,10 +371,6 @@ class KrakenApi(
         TradeHistoryPage(trades = trades, hasMore = false)
     }
 
-    /**
-     * Loads one page of TradesHistory. A long history can use up Kraken's request allowance,
-     * which refills within seconds, so with [retryRateLimit] the page is retried after a pause.
-     */
     private suspend fun fetchTradesPage(params: String, retryRateLimit: Boolean): JSONObject {
         var attempt = 1
         while (true) {
@@ -384,7 +380,9 @@ class KrakenApi(
             val json = JSONObject(body)
             val error = checkKrakenErrors(json) ?: return json.getJSONObject("result")
             val canRetry = retryRateLimit && error.contains("Rate limit exceeded") && attempt < HISTORY_MAX_ATTEMPTS
-            if (!canRetry) throw Exception(error)
+            check(canRetry) { error }
+
+            // A long history can use up Kraken's request allowance, which refills within seconds.
             attempt++
             delay(historyRetryDelayMs)
         }
