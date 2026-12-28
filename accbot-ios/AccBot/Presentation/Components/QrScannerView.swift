@@ -842,7 +842,7 @@ struct MultiFieldScannerSheet: View {
 
 #Preview("QR Scanner Sheet") {
     QrScannerSheet(
-        title: "Scan Wallet QR",
+        title: "Scan API Key",
         onScanned: { _ in }
     )
 }

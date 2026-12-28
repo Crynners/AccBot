@@ -180,16 +180,19 @@ final class SettingsViewModel: ObservableObject {
             case .notifications:
                 try db.notificationDao.deleteAll()
             case .allData:
-                try db.transactionDao.deleteAll()
-                try db.withdrawalDao.deleteAll()
-                try db.notificationDao.deleteAll()
-                try db.withdrawalThresholdDao.deleteAll()
-                try db.exchangeBalanceDao.deleteAll()
-                try db.dailyPriceDao.deleteAll()
-                try db.monthlySummaryDao.deleteAll()
-                try db.planDao.deleteAll()
+                let databases = [deps.database, deps.sandboxDatabase]
+                for database in databases {
+                    try database.transactionDao.checkPendingPurchases()
+                }
+                // Keys go first, so an interrupted run never leaves access to an exchange behind.
                 deps.credentialsStore.clearAllBothEnvironments()
+                SharedPlanStore.shared.deleteAll()
+                for database in databases {
+                    try database.deleteAllData()
+                }
+                ExportFiles.deleteAll()
                 deps.onboardingPreferences.onboardingCompleted = false
+                Task { await AutomationCoordinator.shared.refreshSafetyNets() }
                 deleteTarget = nil
                 loadData()
                 activeAlert = .deleteAllDataComplete

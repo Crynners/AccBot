@@ -305,6 +305,11 @@ final class TransactionDao {
         }
     }
 
+    /// Throws when a purchase is still waiting for its result.
+    func checkPendingPurchases() throws {
+        try dbPool.read { db in try Self.checkPendingPurchases(in: db) }
+    }
+
     static func checkPendingPurchases(in db: Database, for planId: Int64? = nil) throws {
         var request = TransactionRecord.filter(Column("status") == TransactionStatus.pending.rawValue)
         if let planId { request = request.filter(Column("planId") == planId) }

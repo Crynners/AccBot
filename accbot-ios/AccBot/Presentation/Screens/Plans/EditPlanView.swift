@@ -13,8 +13,6 @@ struct EditPlanView: View {
     @State private var selectedFrequency: DcaFrequency = .daily
     @State private var cronExpression: String = ""
     @State private var selectedStrategy: DcaStrategy = .classic
-    @State private var withdrawalEnabled: Bool = false
-    @State private var withdrawalAddress: String = ""
     @State private var targetAmount: String = ""
     @State private var isSubmitting: Bool = false
     @State private var errorMessage: String?
@@ -22,15 +20,12 @@ struct EditPlanView: View {
     @State private var isLoading: Bool = true
 
     @State private var showStrategyInfo = false
-    @State private var showQrScanner = false
     @State private var showDiscardAlert = false
     // Original values for change tracking
     @State private var originalAmount: String = ""
     @State private var originalFrequency: DcaFrequency = .daily
     @State private var originalCronExpression: String = ""
     @State private var originalStrategy: DcaStrategy = .classic
-    @State private var originalWithdrawalEnabled: Bool = false
-    @State private var originalWithdrawalAddress: String = ""
     @State private var originalTargetAmount: String = ""
 
     @Environment(\.accBotColors) private var colors
@@ -57,8 +52,6 @@ struct EditPlanView: View {
             || selectedFrequency != originalFrequency
             || cronExpression != originalCronExpression
             || selectedStrategy != originalStrategy
-            || withdrawalEnabled != originalWithdrawalEnabled
-            || withdrawalAddress != originalWithdrawalAddress
             || targetAmount != originalTargetAmount
     }
 
@@ -75,13 +68,6 @@ struct EditPlanView: View {
 
         if selectedFrequency == .custom && !CronUtils.isValid(cron: cronExpression) {
             return false
-        }
-
-        if withdrawalEnabled {
-            let trimmed = withdrawalAddress.trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty || trimmed.count < 26 {
-                return false
-            }
         }
 
         return true
@@ -102,15 +88,6 @@ struct EditPlanView: View {
         }
         if selectedFrequency == .custom && !CronUtils.isValid(cron: cronExpression) {
             return String(localized: "Enter a valid cron expression for custom frequency")
-        }
-        if withdrawalEnabled {
-            let trimmed = withdrawalAddress.trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty {
-                return String(localized: "Enter a withdrawal wallet address")
-            }
-            if trimmed.count < 26 {
-                return String(localized: "Wallet address is too short (minimum 26 characters)")
-            }
         }
         return nil
     }
@@ -168,14 +145,6 @@ struct EditPlanView: View {
         .sheet(isPresented: $showStrategyInfo) {
             StrategyInfoSheet()
         }
-        .sheet(isPresented: $showQrScanner) {
-            QrScannerSheet(
-                title: String(localized: "Scan Wallet QR"),
-                onScanned: { code in
-                    withdrawalAddress = cleanQrValue(code)
-                }
-            )
-        }
     }
 
     // MARK: - Edit Content
@@ -220,9 +189,6 @@ struct EditPlanView: View {
 
                 // Strategy
                 strategySection
-
-                // Auto-withdrawal
-                withdrawalSection
 
                 // Goal tracking (optional target amount)
                 targetAmountSection
@@ -439,63 +405,6 @@ struct EditPlanView: View {
         }
     }
 
-    // MARK: - Withdrawal Section
-
-    private var withdrawalSection: some View {
-        VStack(alignment: .leading, spacing: Spacing.md) {
-            Toggle(isOn: $withdrawalEnabled) {
-                VStack(alignment: .leading, spacing: Spacing.xxs) {
-                    Text(String(localized: "Auto-Withdrawal"))
-                        .font(AccBotFonts.headline)
-                        .foregroundStyle(colors.onSurface)
-                    Text(String(localized: "Automatically withdraw to your wallet after purchase"))
-                        .font(AccBotFonts.caption)
-                        .foregroundStyle(colors.onSurfaceVariant)
-                }
-            }
-            .tint(colors.primary)
-
-            if withdrawalEnabled {
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(String(localized: "Wallet Address"))
-                        .font(AccBotFonts.caption)
-                        .foregroundStyle(colors.onSurfaceVariant)
-
-                    HStack(spacing: Spacing.sm) {
-                        TextField(
-                            String(localized: "Enter wallet address"),
-                            text: $withdrawalAddress
-                        )
-                        .font(AccBotFonts.mono)
-                        .foregroundStyle(colors.onSurface)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .padding(Spacing.md)
-                        .background(colors.surfaceVariant.opacity(0.3))
-                        .clipShape(RoundedRectangle(cornerRadius: CornerRadius.sm))
-
-                        Button {
-                            showQrScanner = true
-                        } label: {
-                            Image(systemName: "qrcode.viewfinder")
-                                .font(AccBotFonts.titleSmall)
-                                .foregroundStyle(colors.primary)
-                                .padding(Spacing.md)
-                                .frame(minWidth: 44, minHeight: 44)
-                                .background(colors.surface)
-                                .clipShape(RoundedRectangle(cornerRadius: CornerRadius.sm))
-                        }
-                        .accessibilityLabel(String(localized: "Scan wallet QR code"))
-                    }
-                }
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-        }
-        .padding(Spacing.lg)
-        .background(colors.surface)
-        .clipShape(RoundedRectangle(cornerRadius: CornerRadius.md))
-    }
-
     // MARK: - Target Amount (Goal Tracking)
 
     private var targetAmountSection: some View {
@@ -608,8 +517,6 @@ struct EditPlanView: View {
                     selectedFrequency = loaded.frequency
                     cronExpression = loaded.cronExpression ?? ""
                     selectedStrategy = loaded.strategy
-                    withdrawalEnabled = loaded.withdrawalEnabled
-                    withdrawalAddress = loaded.withdrawalAddress ?? ""
                     targetAmount = loaded.targetAmount.map { NSDecimalNumber(decimal: $0).stringValue } ?? ""
                     // Save original values for change tracking
                     name = loaded.name
@@ -617,8 +524,6 @@ struct EditPlanView: View {
                     originalFrequency = selectedFrequency
                     originalCronExpression = cronExpression
                     originalStrategy = selectedStrategy
-                    originalWithdrawalEnabled = withdrawalEnabled
-                    originalWithdrawalAddress = withdrawalAddress
                     originalTargetAmount = targetAmount
                     isLoading = false
                 }
@@ -664,10 +569,8 @@ struct EditPlanView: View {
                 cronExpression: selectedFrequency == .custom ? cronExpression : nil,
                 strategy: selectedStrategy,
                 isEnabled: existingPlan.isEnabled,
-                withdrawalEnabled: withdrawalEnabled,
-                withdrawalAddress: withdrawalEnabled
-                    ? withdrawalAddress.trimmingCharacters(in: .whitespaces)
-                    : nil,
+                withdrawalEnabled: existingPlan.withdrawalEnabled,
+                withdrawalAddress: existingPlan.withdrawalAddress,
                 targetAmount: targetAmount.isEmpty ? nil : Decimal(string: targetAmount),
                 createdAt: existingPlan.createdAt,
                 lastExecutedAt: existingPlan.lastExecutedAt,

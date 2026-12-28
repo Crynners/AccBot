@@ -122,7 +122,14 @@ final class SharePlanViewModel: ObservableObject {
         creating = true
         error = nil
         keyProblem = nil
+        let sharesPlanKey = liveUpdates && keySource == .planKey
         Task {
+            if sharesPlanKey {
+                guard await DeviceOwnerCheck.confirm(reason: DeviceOwnerCheck.exportKeysReason) else {
+                    creating = false
+                    return
+                }
+            }
             do {
                 let file = try await CreatePlanShareUseCase(dependencies: dependencies)
                     .execute(planId: planId, includeAmounts: includeAmounts, live: live)

@@ -41,18 +41,49 @@ final class DcaDatabase {
 
     /// Standard production database
     static func production() throws -> DcaDatabase {
-        let url = try FileManager.default
-            .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("accbot_prod.sqlite")
-        return try DcaDatabase(path: url.path)
+        try onDisk(fileName: "accbot_prod.sqlite")
     }
 
     /// Sandbox database (separate from production)
     static func sandbox() throws -> DcaDatabase {
+        try onDisk(fileName: "accbot_sandbox.sqlite")
+    }
+
+    private static func onDisk(fileName: String) throws -> DcaDatabase {
         let url = try FileManager.default
             .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("accbot_sandbox.sqlite")
-        return try DcaDatabase(path: url.path)
+            .appendingPathComponent(fileName)
+        let database = try DcaDatabase(path: url.path)
+        excludeFromDeviceBackup(databaseAt: url)
+        return database
+    }
+
+    /// Keeps plans and purchase history out of iCloud and computer backups, as on Android.
+    /// AccBot's own encrypted backup is the way to move them to another phone.
+    static func excludeFromDeviceBackup(databaseAt url: URL) {
+        for suffix in ["", "-wal", "-shm"] {
+            var file = URL(fileURLWithPath: url.path + suffix)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? file.setResourceValues(values)
+        }
+    }
+
+    // MARK: - Delete all data
+
+    /// Empties every table, so a newly added one can not be forgotten here.
+    func deleteAllData() throws {
+        try dbPool.write { db in
+            try TransactionDao.checkPendingPurchases(in: db)
+            try db.execute(sql: "PRAGMA defer_foreign_keys = ON")
+            let tables = try String.fetchAll(db, sql: """
+                SELECT name FROM sqlite_master
+                WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'grdb_%'
+                """)
+            for table in tables {
+                try db.execute(sql: "DELETE FROM \(table.quotedDatabaseIdentifier)")
+            }
+        }
     }
 
     // MARK: - Migrations

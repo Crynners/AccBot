@@ -14,8 +14,6 @@ class AddPlanViewModel: ObservableObject {
     @Published var selectedFrequency: DcaFrequency = .daily
     @Published var cronExpression: String = ""
     @Published var selectedStrategy: DcaStrategy = .classic
-    @Published var withdrawalEnabled: Bool = false
-    @Published var withdrawalAddress: String = ""
     @Published var targetAmount: String = ""
     @Published var isSubmitting: Bool = false
     @Published var errorMessage: String?
@@ -87,7 +85,7 @@ class AddPlanViewModel: ObservableObject {
     }
 
     var hasChanges: Bool {
-        selectedExchange != nil || !amount.isEmpty || withdrawalEnabled || !withdrawalAddress.isEmpty
+        selectedExchange != nil || !amount.isEmpty
     }
 
     var isValid: Bool {
@@ -105,14 +103,6 @@ class AddPlanViewModel: ObservableObject {
         // Custom frequency requires valid cron
         if selectedFrequency == .custom && !CronUtils.isValid(cron: cronExpression) {
             return false
-        }
-
-        // Withdrawal requires a valid address (minimum 26 characters for crypto addresses)
-        if withdrawalEnabled {
-            let trimmed = withdrawalAddress.trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty || trimmed.count < 26 {
-                return false
-            }
         }
 
         return true
@@ -134,15 +124,6 @@ class AddPlanViewModel: ObservableObject {
         }
         if selectedFrequency == .custom && !CronUtils.isValid(cron: cronExpression) {
             return String(localized: "Enter a valid cron expression for custom frequency")
-        }
-        if withdrawalEnabled {
-            let trimmed = withdrawalAddress.trimmingCharacters(in: .whitespaces)
-            if trimmed.isEmpty {
-                return String(localized: "Enter a withdrawal wallet address")
-            }
-            if trimmed.count < 26 {
-                return String(localized: "Wallet address is too short (minimum 26 characters)")
-            }
         }
         return nil
     }
@@ -202,10 +183,6 @@ class AddPlanViewModel: ObservableObject {
                 cronExpression: selectedFrequency == .custom ? cronExpression : nil,
                 strategy: selectedStrategy,
                 isEnabled: true,
-                withdrawalEnabled: withdrawalEnabled,
-                withdrawalAddress: withdrawalEnabled
-                    ? withdrawalAddress.trimmingCharacters(in: .whitespaces)
-                    : nil,
                 targetAmount: targetAmount.isEmpty ? nil : Decimal(string: targetAmount),
                 createdAt: now,
                 nextExecutionAt: nextExecution

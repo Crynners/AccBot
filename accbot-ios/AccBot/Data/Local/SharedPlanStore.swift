@@ -6,6 +6,7 @@ protocol SharedPlanKeyVault {
     func get(_ shareId: String) -> ExchangeCredentials?
     func put(_ shareId: String, credentials: ExchangeCredentials) throws
     func remove(_ shareId: String)
+    func clear()
 }
 
 /// Local storage for read-only plan shares (same behaviour as Android's `SharedPlanStore`).
@@ -30,6 +31,8 @@ final class SharedPlanStore: ObservableObject {
 
     /// Newest share first.
     @Published private(set) var plans: [SharedPlan] = []
+
+    private static let shareIdPrefix = "plan_share_id_"
 
     private let directory: URL
     private let defaults: UserDefaults
@@ -89,9 +92,19 @@ final class SharedPlanStore: ObservableObject {
         reload()
     }
 
+    /// Removes every received plan with its key, and the share IDs of the user's own plans.
+    func deleteAll() {
+        keys.clear()
+        try? FileManager.default.removeItem(at: directory)
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(Self.shareIdPrefix) {
+            defaults.removeObject(forKey: key)
+        }
+        reload()
+    }
+
     /// Stable share ID for one of the user's own plans in the given environment.
     func shareIdForOwnPlan(_ planId: Int64, isSandbox: Bool) -> String {
-        let key = "plan_share_id_\(isSandbox ? "sandbox" : "prod")_\(planId)"
+        let key = "\(Self.shareIdPrefix)\(isSandbox ? "sandbox" : "prod")_\(planId)"
         if let stored = defaults.string(forKey: key), SharedPlanCodec.isValidShareId(stored) {
             return stored
         }
@@ -160,6 +173,14 @@ struct KeychainSharedPlanKeyVault: SharedPlanKeyVault {
 
     func remove(_ shareId: String) {
         _ = SecItemDelete(query(shareId) as CFDictionary)
+    }
+
+    func clear() {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+        ]
+        _ = SecItemDelete(query as CFDictionary)
     }
 
     private func query(_ shareId: String) -> [String: Any] {
