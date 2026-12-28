@@ -6,6 +6,32 @@ package com.accbot.dca.presentation.changelog
 object ChangelogData {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            versionCode = 29500,
+            version = "2.9.5",
+            titles = mapOf(
+                "cs" to "Bezpečnější API klíče a celá historie z Krakenu",
+                "en" to "Safer API Keys & Full Kraken History",
+            ),
+            features = mapOf(
+                "cs" to listOf(
+                    "U existujícího připojení k burze můžete vyměnit API klíč.",
+                    "AccBot vás upozorní, když nový API klíč povoluje výběry, pokud to burza umí sdělit. AccBot toto oprávnění nepotřebuje.",
+                    "Volba automatického výběru zmizela, protože AccBot nikdy žádné výběry neodesílal.",
+                    "Import historie z Krakenu načte všechny nákupy daného páru, ne jen posledních 50 obchodů.",
+                    "Export API klíčů vyžaduje otisk prstu, obličej nebo zámek obrazovky.",
+                    "„Smazat všechna data“ odstraní i sdílené plány a data ze sandboxu.",
+                ),
+                "en" to listOf(
+                    "You can now replace the API key of an existing exchange connection.",
+                    "AccBot tells you when a new API key allows withdrawals, on exchanges that report it. AccBot does not need that permission.",
+                    "The automatic withdrawal option was removed, because AccBot never sent any withdrawals.",
+                    "Importing history from Kraken now loads all purchases of the pair, not just the latest 50 trades.",
+                    "Exporting API keys asks for your fingerprint, face or screen lock.",
+                    "\"Delete all data\" now also removes shared plans and sandbox data.",
+                ),
+            )
+        ),
+        ChangelogEntry(
             versionCode = 29400,
             version = "2.9.4",
             titles = mapOf(
