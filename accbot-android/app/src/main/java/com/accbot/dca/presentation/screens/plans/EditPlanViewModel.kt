@@ -89,8 +89,6 @@ class EditPlanViewModel @Inject constructor(
                 || form.selectedFrequency != original.selectedFrequency
                 || form.cronExpression != original.cronExpression
                 || form.selectedStrategy != original.selectedStrategy
-                || form.withdrawalEnabled != original.withdrawalEnabled
-                || form.withdrawalAddress != original.withdrawalAddress
                 || form.targetAmount != original.targetAmount
                 || form.allowSells != original.allowSells
                 || form.targetProfitAmount != original.targetProfitAmount
@@ -172,8 +170,6 @@ class EditPlanViewModel @Inject constructor(
                     frequency = plan.frequency,
                     cronExpression = plan.cronExpression ?: "",
                     strategy = plan.strategy,
-                    withdrawalEnabled = plan.withdrawalEnabled,
-                    withdrawalAddress = plan.withdrawalAddress ?: "",
                     targetAmount = plan.targetAmount?.toPlainString() ?: "",
                     allowSells = plan.allowSells,
                     targetProfitAmount = plan.targetProfitAmount?.toPlainString() ?: "",
@@ -205,12 +201,6 @@ class EditPlanViewModel @Inject constructor(
         val amount = if (sellOnly) plan.amount else form.amount.toBigDecimalOrNull()
         if (amount == null || (!sellOnly && amount <= BigDecimal.ZERO)) {
             _localState.update { it.copy(error = "Please enter a valid amount") }
-            return
-        }
-
-        // Validate withdrawal address if enabled
-        if (form.withdrawalEnabled && !form.isAddressValid) {
-            _localState.update { it.copy(error = "Please enter a valid ${form.selectedCrypto} wallet address") }
             return
         }
 
@@ -253,8 +243,6 @@ class EditPlanViewModel @Inject constructor(
                     frequency = form.selectedFrequency,
                     cronExpression = if (form.selectedFrequency == DcaFrequency.CUSTOM) form.cronExpression else null,
                     strategy = form.selectedStrategy,
-                    withdrawalEnabled = form.withdrawalEnabled,
-                    withdrawalAddress = if (form.withdrawalEnabled) form.withdrawalAddress.trim() else null,
                     nextExecutionAt = nextExecution,
                     targetAmount = form.targetAmount.toBigDecimalOrNull(),
                     allowSells = allowSells,

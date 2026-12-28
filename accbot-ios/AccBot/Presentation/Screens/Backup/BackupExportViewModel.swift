@@ -149,6 +149,12 @@ final class BackupExportViewModel: ObservableObject {
         )
 
         Task {
+            if options.includeCredentials {
+                guard await DeviceOwnerCheck.confirm(reason: DeviceOwnerCheck.exportKeysReason) else {
+                    isCreating = false
+                    return
+                }
+            }
             do {
                 let result = try deps.useCase.execute(options: options)
                 switch result {
@@ -194,7 +200,12 @@ final class BackupExportViewModel: ObservableObject {
         // Clean up previous temp file
         if let prev = lastTempUrl { try? FileManager.default.removeItem(at: prev) }
         let tempUrl = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
-        try? json.write(to: tempUrl, atomically: true, encoding: .utf8)
+        do {
+            try Data(json.utf8).write(to: tempUrl, options: [.atomic, .completeFileProtection])
+        } catch {
+            self.error = error.localizedDescription
+            return nil
+        }
         lastTempUrl = tempUrl
         return tempUrl
     }

@@ -1,4 +1,4 @@
-import { SITE_URL } from '$lib/i18n.js';
+import { SITE_URL } from '#lib/i18n.js';
 
 export const prerender = true;
 

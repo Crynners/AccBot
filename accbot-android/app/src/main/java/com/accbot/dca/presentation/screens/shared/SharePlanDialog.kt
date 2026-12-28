@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -78,6 +79,7 @@ import com.accbot.dca.presentation.components.areCredentialsComplete
 import com.accbot.dca.presentation.ui.theme.Error
 import com.accbot.dca.presentation.ui.theme.Warning
 import com.accbot.dca.presentation.ui.theme.successColor
+import com.accbot.dca.presentation.utils.confirmDeviceOwner
 import com.accbot.dca.presentation.utils.generateQrBitmap
 import com.accbot.dca.presentation.utils.writeSharedExport
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -267,6 +269,16 @@ fun SharePlanDialog(
     val subject = stringResource(R.string.share_plan_subject)
     val chooserTitle = stringResource(R.string.share_plan_title)
     val failedMessage = stringResource(R.string.share_plan_failed)
+    val confirmTitle = stringResource(R.string.biometric_export_keys_title)
+    val confirmSubtitle = stringResource(R.string.biometric_export_keys_subtitle)
+    val share = {
+        // A key the user just typed is already known to them; the plan's stored key is not.
+        if (state.liveUpdates && state.keySource == ShareKeySource.PLAN_KEY) {
+            confirmDeviceOwner(context, confirmTitle, confirmSubtitle) { viewModel.createShare(planId, exchange) }
+        } else {
+            viewModel.createShare(planId, exchange)
+        }
+    }
     val close = {
         viewModel.reset()
         onDismiss()
@@ -310,6 +322,8 @@ fun SharePlanDialog(
         properties = DialogProperties(
             dismissOnClickOutside = false,
             dismissOnBackPress = false,
+            // Keys and passwords are typed here; a dialog has its own window.
+            securePolicy = SecureFlagPolicy.SecureOn,
             decorFitsSystemWindows = false
         ),
         title = { Text(stringResource(R.string.share_plan_title)) },
@@ -355,7 +369,7 @@ fun SharePlanDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { viewModel.createShare(planId, exchange) }, enabled = state.canShare) {
+            TextButton(onClick = share, enabled = state.canShare) {
                 if (state.creating) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 } else {
@@ -382,7 +396,11 @@ private sealed interface QrImage {
 private fun ShareResultDialog(result: ShareResult, onShareFile: () -> Unit, onDone: () -> Unit) {
     AlertDialog(
         onDismissRequest = {},
-        properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = false),
+        properties = DialogProperties(
+            dismissOnClickOutside = false,
+            dismissOnBackPress = false,
+            securePolicy = SecureFlagPolicy.SecureOn
+        ),
         title = { Text(stringResource(R.string.share_plan_qr_title)) },
         text = {
             Column(

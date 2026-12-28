@@ -17,7 +17,7 @@ Open-source aplikace pro DCA do kryptoměn s plnou kontrolou nad klíči pro And
 
 Navštivte naše **[webové stránky](https://crynners.github.io/AccBot/)** pro screenshoty a více informací.
 
-- **Plná kontrola** — API klíče nikdy neopustí vaše zařízení
+- **Plná kontrola** — API klíče jsou uložené jen ve vašem zařízení a posílají se jen vaší burze
 - **Pět burz** pro automatické nákupy
 - **3 DCA strategie** — Klasická, ATH, Fear & Greed
 - **Sledování portfolia** s interaktivními grafy

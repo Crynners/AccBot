@@ -296,6 +296,14 @@ fun ExchangeDetailScreen(
                     // Expandable content
                     AnimatedVisibility(visible = uiState.credentialsExpanded) {
                         Column(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                            if (uiState.credentialForm.hasCredentials) {
+                                Text(
+                                    text = stringResource(R.string.exchange_detail_replace_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                            }
                             CredentialsInputCard(
                                 exchange = exchange,
                                 clientId = uiState.credentialForm.clientId,
@@ -322,7 +330,9 @@ fun ExchangeDetailScreen(
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                                enabled = !uiState.credentialForm.isValidatingCredentials
+                                enabled = !uiState.credentialForm.isValidatingCredentials &&
+                                    uiState.credentialForm.apiKey.isNotBlank() &&
+                                    uiState.credentialForm.apiSecret.isNotBlank()
                             ) {
                                 if (uiState.credentialForm.isValidatingCredentials) {
                                     CircularProgressIndicator(

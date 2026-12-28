@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.accbot.dca.R
+import com.accbot.dca.presentation.utils.confirmDeviceOwner
 import com.accbot.dca.presentation.utils.writeSharedExport
 import com.accbot.dca.domain.model.EncryptionMode
 import com.accbot.dca.presentation.components.AccBotTopAppBar
@@ -245,6 +246,10 @@ private fun EncryptionStep(
     uiState: BackupExportUiState,
     viewModel: BackupExportViewModel
 ) {
+    val context = LocalContext.current
+    val confirmTitle = stringResource(R.string.biometric_export_keys_title)
+    val confirmSubtitle = stringResource(R.string.biometric_export_keys_subtitle)
+
     Text(
         text = stringResource(R.string.backup_step_encryption),
         style = MaterialTheme.typography.titleMedium,
@@ -358,7 +363,13 @@ private fun EncryptionStep(
             Text(stringResource(R.string.common_previous))
         }
         Button(
-            onClick = { viewModel.createBackup() },
+            onClick = {
+                if (uiState.includeCredentials) {
+                    confirmDeviceOwner(context, confirmTitle, confirmSubtitle) { viewModel.createBackup() }
+                } else {
+                    viewModel.createBackup()
+                }
+            },
             modifier = Modifier.weight(1f),
             enabled = !uiState.isCreating && (
                 uiState.encryptionMode == EncryptionMode.Password ||

@@ -1,4 +1,4 @@
-import { LANGS } from '$lib/i18n.js';
+import { LANGS } from '#lib/i18n.js';
 
 /** Sets <html lang> to the language in the URL. */
 export async function handle({ event, resolve }) {

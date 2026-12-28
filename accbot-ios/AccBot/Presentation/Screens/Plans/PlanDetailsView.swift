@@ -146,9 +146,8 @@ struct PlanDetailsView: View {
                     balanceCard(plan, balance: balance)
                 }
 
-                // Withdrawal info
                 if plan.withdrawalEnabled {
-                    withdrawalCard(plan)
+                    withdrawalNotice
                 }
 
                 // Recent transactions
@@ -465,31 +464,19 @@ struct PlanDetailsView: View {
         .clipShape(RoundedRectangle(cornerRadius: CornerRadius.md))
     }
 
-    // MARK: - Withdrawal Card
+    // MARK: - Withdrawal Notice
 
-    private func withdrawalCard(_ plan: DcaPlan) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.md) {
-            HStack(spacing: Spacing.sm) {
-                Image(systemName: "arrow.up.right.circle.fill")
-                    .foregroundStyle(colors.primary)
-                Text(String(localized: "Auto-Withdrawal"))
-                    .font(AccBotFonts.headline)
-                    .foregroundStyle(colors.onSurface)
-            }
-
-            if let address = plan.withdrawalAddress, !address.isEmpty {
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(String(localized: "Wallet Address"))
-                        .font(AccBotFonts.caption)
-                        .foregroundStyle(colors.onSurfaceVariant)
-                    Text(address)
-                        .font(AccBotFonts.monoSmall)
-                        .foregroundStyle(colors.onSurface)
-                        .lineLimit(2)
-                        .textSelection(.enabled)
-                }
-            }
+    /// Older plans can have automatic withdrawal turned on, but AccBot never sends any.
+    private var withdrawalNotice: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            Text(String(localized: "Auto-Withdrawal"))
+                .font(AccBotFonts.headline)
+                .foregroundStyle(colors.onSurface)
+            Text(String(localized: "AccBot does not send withdrawals. If you enabled withdrawals on this plan's API key, turn them off on the exchange."))
+                .font(AccBotFonts.bodySmall)
+                .foregroundStyle(colors.onSurfaceVariant)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Spacing.lg)
         .background(colors.surface)
         .clipShape(RoundedRectangle(cornerRadius: CornerRadius.md))

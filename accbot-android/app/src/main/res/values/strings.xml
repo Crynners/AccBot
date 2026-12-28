@@ -318,7 +318,7 @@
     <string name="settings_delete_all_data">Delete All Data</string>
     <string name="settings_delete_all_subtitle">Remove everything and restart app</string>
     <string name="settings_delete_dialog_title">Delete All Data?</string>
-    <string name="settings_delete_dialog_text">This will remove all DCA plans, transaction history, notifications, and stored credentials. The app will restart. This action cannot be undone.</string>
+    <string name="settings_delete_dialog_text">This will remove all DCA plans, transaction history, notifications, stored credentials, and plans shared with you, in both live and sandbox mode. The app will restart. This action cannot be undone.</string>
     <string name="settings_restart_required">Restart Required</string>
     <string name="settings_restart_sandbox_on">Switching to sandbox mode requires app restart. Your production data will remain safe in a separate database.</string>
     <string name="settings_restart_sandbox_off">Switching to production mode requires app restart. Your sandbox data will remain safe in a separate database.</string>
@@ -393,9 +393,6 @@
     <string name="add_plan_purchase_frequency">Purchase Frequency</string>
     <string name="add_plan_dca_strategy">DCA Strategy</string>
     <string name="add_plan_strategy_info">Strategy info</string>
-    <string name="add_plan_auto_withdrawal">Auto-Withdrawal</string>
-    <string name="add_plan_auto_withdrawal_desc">Automatically send to your wallet</string>
-    <string name="add_plan_wallet_address">%1$s Wallet Address</string>
     <string name="add_plan_create">Create DCA Plan</string>
     <string name="add_plan_title_sell_only">Create sell plan</string>
     <string name="add_plan_create_sell_only">Create sell plan</string>
@@ -418,6 +415,7 @@
     <string name="plan_details_frequency">Frequency</string>
     <string name="plan_details_next_execution">Next execution</string>
     <string name="plan_details_auto_withdrawal">Auto-withdrawal</string>
+    <string name="plan_details_auto_withdrawal_unavailable">AccBot does not send withdrawals. If you enabled withdrawals on this plan\'s API key, turn them off on the exchange.</string>
     <string name="plan_details_invested">Invested</string>
     <string name="plan_details_accumulated">Accumulated</string>
     <string name="plan_details_avg_price">Avg. Price</string>
@@ -531,6 +529,8 @@
     <string name="exchange_detail_saved">Credentials saved successfully</string>
     <string name="exchange_detail_edit_credentials">API Credentials</string>
     <string name="exchange_detail_credentials_title">API Credentials</string>
+    <string name="exchange_detail_replace_hint">A key is saved for this connection and is not shown here. To replace it, enter the new key. Your plans stay as they are.</string>
+    <string name="credentials_withdrawals_allowed">This key allows withdrawals or transfers, which AccBot does not need. We recommend creating a key without them. To use this key anyway, confirm again.</string>
     <string name="exchange_detail_import_subtitle_plans">Import for %1$d plan(s)</string>
     <string name="exchange_detail_import_no_plans">No DCA plans using this exchange</string>
 
@@ -549,7 +549,7 @@
     <string name="add_exchange_open_testnet">Open %1$s Testnet</string>
     <string name="add_exchange_open_api_page">Open %1$s API Page</string>
     <string name="add_exchange_testnet_info">Testnet credentials are separate from your real exchange account. Test funds are provided for free.</string>
-    <string name="add_exchange_security_tip">Security tip: Only enable trading permissions. Grant withdrawal permissions only if you plan to use auto-withdrawal.</string>
+    <string name="add_exchange_security_tip">Security tip: Only enable trading permissions. Never enable withdrawals, AccBot does not need them.</string>
     <string name="add_exchange_i_have_keys">I have my API keys</string>
     <string name="add_exchange_enter_credentials">Enter your %1$s API credentials</string>
     <string name="add_exchange_connect">Connect Exchange</string>
@@ -657,7 +657,7 @@
 
     <!-- Onboarding - Security -->
     <string name="security_title">Your Keys, Your Crypto</string>
-    <string name="security_subtitle">AccBot is designed with security-first principles. Your API keys never leave your device.</string>
+    <string name="security_subtitle">AccBot is designed with security-first principles. Your API keys stay on your device and go only to your exchange. They leave it only if you back them up or share them yourself.</string>
     <string name="security_local_title">Local Storage Only</string>
     <string name="security_local_desc">Credentials encrypted with AES-256 and stored only on your device</string>
     <string name="security_no_cloud_title">No Cloud Sync</string>
@@ -666,7 +666,7 @@
     <string name="security_keystore_desc">Encryption keys protected by hardware security</string>
     <string name="security_direct_title">Direct API Calls</string>
     <string name="security_direct_desc">Communication goes directly to exchanges via HTTPS</string>
-    <string name="security_tip">Tip: Create API keys with only trading permissions. Grant withdrawal permissions only if you plan to use auto-withdrawal.</string>
+    <string name="security_tip">Tip: Create API keys with only trading permissions. Never enable withdrawals, AccBot does not need them.</string>
     <string name="security_i_understand">I Understand</string>
 
     <!-- Onboarding - Exchange Setup -->
@@ -810,6 +810,8 @@
     <string name="biometric_lock_disabled">Disabled</string>
     <string name="biometric_prompt_title">Unlock AccBot</string>
     <string name="biometric_prompt_subtitle">Verify your identity</string>
+    <string name="biometric_export_keys_title">Confirm it is you</string>
+    <string name="biometric_export_keys_subtitle">The file will contain API keys</string>
     <string name="biometric_prompt_negative">Cancel</string>
     <string name="biometric_not_available">Biometric authentication not available on this device</string>
     <string name="biometric_lock_unlock">Tap to unlock</string>

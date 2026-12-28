@@ -1,6 +1,6 @@
 <script>
-  import Privacy from '$lib/components/Privacy.svelte';
-  import { translator } from '$lib/i18n.js';
+  import Privacy from '#lib/components/Privacy.svelte';
+  import { translator } from '#lib/i18n.js';
 
   let { data } = $props();
   const t = $derived(translator(data.dict));

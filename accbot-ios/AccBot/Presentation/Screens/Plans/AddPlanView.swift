@@ -6,7 +6,6 @@ struct AddPlanView: View {
     @StateObject private var viewModel = AddPlanViewModel()
 
     @State private var showStrategyInfo = false
-    @State private var showQrScanner = false
     @State private var showDiscardAlert = false
 
     @Environment(\.accBotColors) private var colors
@@ -40,9 +39,6 @@ struct AddPlanView: View {
 
                     // Strategy
                     strategySection
-
-                    // Auto-withdrawal
-                    withdrawalSection
 
                     // Goal tracking (optional target amount)
                     targetAmountSection
@@ -112,14 +108,6 @@ struct AddPlanView: View {
         }
         .sheet(isPresented: $showStrategyInfo) {
             StrategyInfoSheet()
-        }
-        .sheet(isPresented: $showQrScanner) {
-            QrScannerSheet(
-                title: String(localized: "Scan Wallet QR"),
-                onScanned: { code in
-                    viewModel.withdrawalAddress = cleanQrValue(code)
-                }
-            )
         }
     }
 
@@ -390,77 +378,6 @@ struct AddPlanView: View {
         }
     }
 
-    // MARK: - Withdrawal
-
-    private var withdrawalSection: some View {
-        VStack(alignment: .leading, spacing: Spacing.md) {
-            Toggle(isOn: $viewModel.withdrawalEnabled) {
-                VStack(alignment: .leading, spacing: Spacing.xxs) {
-                    Text(String(localized: "Auto-Withdrawal"))
-                        .font(AccBotFonts.headline)
-                        .foregroundStyle(colors.onSurface)
-                    Text(String(localized: "Automatically withdraw to your wallet after purchase"))
-                        .font(AccBotFonts.caption)
-                        .foregroundStyle(colors.onSurfaceVariant)
-                }
-            }
-            .tint(colors.primary)
-
-            if viewModel.withdrawalEnabled {
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(String(localized: "Wallet Address"))
-                        .font(AccBotFonts.caption)
-                        .foregroundStyle(colors.onSurfaceVariant)
-
-                    HStack(spacing: Spacing.sm) {
-                        TextField(
-                            String(localized: "Enter wallet address"),
-                            text: $viewModel.withdrawalAddress
-                        )
-                        .font(AccBotFonts.mono)
-                        .foregroundStyle(colors.onSurface)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .padding(Spacing.md)
-                        .background(colors.surfaceVariant.opacity(0.5))
-                        .clipShape(RoundedRectangle(cornerRadius: CornerRadius.sm))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: CornerRadius.sm)
-                                .strokeBorder(
-                                    walletAddressBorderColor,
-                                    lineWidth: 1
-                                )
-                        )
-                        .accessibilityLabel(String(localized: "Wallet address"))
-
-                        Button {
-                            showQrScanner = true
-                        } label: {
-                            Image(systemName: "qrcode.viewfinder")
-                                .font(AccBotFonts.titleSmall)
-                                .foregroundStyle(colors.primary)
-                                .padding(Spacing.md)
-                                .frame(minWidth: 44, minHeight: 44)
-                                .background(colors.surface)
-                                .clipShape(RoundedRectangle(cornerRadius: CornerRadius.sm))
-                        }
-                        .accessibilityLabel(String(localized: "Scan wallet QR code"))
-                    }
-                }
-                // Wallet address validation hint
-                if !viewModel.withdrawalAddress.isEmpty && viewModel.withdrawalAddress.trimmingCharacters(in: .whitespaces).count < 26 {
-                    Text(String(localized: "Address looks too short"))
-                        .font(AccBotFonts.caption)
-                        .foregroundStyle(colors.warning)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                }
-            }
-        }
-        .padding(Spacing.lg)
-        .background(colors.surface)
-        .clipShape(RoundedRectangle(cornerRadius: CornerRadius.md))
-    }
-
     // MARK: - Target Amount (Goal Tracking)
 
     private var targetAmountSection: some View {
@@ -570,13 +487,6 @@ struct AddPlanView: View {
     }
 
     // MARK: - Helpers
-
-    private var walletAddressBorderColor: Color {
-        let addr = viewModel.withdrawalAddress.trimmingCharacters(in: .whitespaces)
-        if addr.isEmpty { return Color.clear }
-        if addr.count >= 26 { return colors.success }
-        return colors.warning
-    }
 
     private var amountIsBelowMin: Bool {
         guard let amountValue = Decimal(string: viewModel.amount),

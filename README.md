@@ -17,7 +17,7 @@ Open-source, self-custody crypto DCA app for Android. iOS coming soon.
 
 Visit our **[website](https://crynners.github.io/AccBot/)** for screenshots and more.
 
-- **Self-custody** — API keys never leave your device
+- **Self-custody** — API keys are stored only on your device and sent only to your exchange
 - **Five exchanges** for automated purchases
 - **3 DCA strategies** — Classic, ATH-Based, Fear & Greed
 - **Portfolio tracking** with interactive charts

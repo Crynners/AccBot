@@ -1,10 +1,10 @@
 <script>
   import { onMount } from 'svelte';
   import { page } from '$app/state';
-  import Header from '$lib/components/Header.svelte';
-  import Footer from '$lib/components/Footer.svelte';
-  import { LANGS, SITE_URL, exposeTranslator, translator } from '$lib/i18n.js';
-  import { initSite } from '$lib/site.js';
+  import Header from '#lib/components/Header.svelte';
+  import Footer from '#lib/components/Footer.svelte';
+  import { LANGS, SITE_URL, exposeTranslator, translator } from '#lib/i18n.js';
+  import { initSite } from '#lib/site.js';
 
   let { data, children } = $props();
   const t = $derived(translator(data.dict));

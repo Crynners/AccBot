@@ -32,10 +32,12 @@ class SharedPlanStoreTest {
         override fun get(shareId: String) = keys[shareId]
         override fun put(shareId: String, credentials: ExchangeCredentials) { keys[shareId] = credentials }
         override fun remove(shareId: String) { keys.remove(shareId) }
+        override fun clear() = keys.clear()
     }
 
     private fun newStore(directory: java.io.File = tmp.newFolder("shared")) = SharedPlanStore(directory, object : SharedPlanStore.ShareIdRegistry {
         override fun shareIdFor(planId: Long, isSandbox: Boolean) = shareId
+        override fun clear() = Unit
     }, FakeVault())
 
     private fun trades(count: Int) = (1..count).map {

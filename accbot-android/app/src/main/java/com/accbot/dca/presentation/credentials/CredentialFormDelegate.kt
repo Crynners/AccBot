@@ -53,6 +53,11 @@ data class CredentialFormState(
      * "create new connection" mode and must fill the credentials form.
      */
     val selectedConnectionId: Long? = null,
+    /**
+     * If non-null, saving replaces the API key of this existing connection instead of
+     * creating a new one, so no connection name is asked for.
+     */
+    val editingConnectionId: Long? = null,
     /** Number of existing plans on the selected connection (for multi-plan warning). */
     val existingPlansOnSelectedConnection: Int = 0,
     /**
@@ -64,6 +69,8 @@ data class CredentialFormState(
     val isLoadingExchangeContext: Boolean = false,
     val isValidatingCredentials: Boolean = false,
     val credentialsValid: Boolean = false,
+    /** The user was warned that this key can withdraw; saving it again keeps it anyway. */
+    val withdrawalsWarned: Boolean = false,
     val credentialsError: String? = null,
     @StringRes val credentialsErrorRes: Int = 0,
     val isSandboxMode: Boolean = false,
@@ -110,6 +117,34 @@ class CredentialFormDelegate(
         }
     }
 
+    /**
+     * Initialize for replacing the API key of one existing connection. The stored key is
+     * never loaded into the form: whoever holds the unlocked phone could read it there. Only
+     * the client ID is prefilled, because it stays the same when a key is replaced.
+     */
+    fun initForConnection(connection: ExchangeConnectionEntity) {
+        val isSandbox = _state.value.isSandboxMode
+        val stored = credentialsStore.getCredentials(connection.id, isSandbox)
+        _state.update {
+            it.copy(
+                selectedExchange = connection.exchange,
+                selectedExchangeInstructions =
+                    ExchangeInstructionsProvider.getInstructions(connection.exchange, isSandbox),
+                editingConnectionId = connection.id,
+                hasCredentials = stored != null,
+                credentialsValid = stored != null,
+                clientId = stored?.clientId ?: "",
+                apiKey = "",
+                apiSecret = "",
+                passphrase = "",
+                withdrawalsWarned = false,
+                requireConnectionName = false,
+                isLoadingExchangeContext = false,
+                credentialsError = null, credentialsErrorRes = 0
+            )
+        }
+    }
+
     /** Initialize with a pre-selected exchange and load existing credentials. */
     fun initWithExchange(exchange: Exchange) {
         val isSandbox = _state.value.isSandboxMode
@@ -138,7 +173,10 @@ class CredentialFormDelegate(
                     apiSecret = credentials?.apiSecret ?: "",
                     passphrase = credentials?.passphrase ?: "",
                     clientId = credentials?.clientId ?: "",
-                    requireConnectionName = existing.isNotEmpty(),
+                    // Onboarding has no name field: with a single connection, saving again
+                    // replaces its key.
+                    editingConnectionId = autoSelectedId,
+                    requireConnectionName = autoSelectedId == null && existing.isNotEmpty(),
                     existingConnectionsForExchange = existing.map { c -> c.name },
                     existingConnections = existing,
                     selectedConnectionId = autoSelectedId,
@@ -162,11 +200,13 @@ class CredentialFormDelegate(
                 apiKey = "",
                 apiSecret = "",
                 passphrase = "",
+                withdrawalsWarned = false,
                 connectionName = "",
                 requireConnectionName = false,
                 existingConnectionsForExchange = emptyList(),
                 existingConnections = emptyList(),
                 selectedConnectionId = null,
+                editingConnectionId = null,
                 isLoadingExchangeContext = true,
                 credentialsError = null, credentialsErrorRes = 0
             )
@@ -221,12 +261,14 @@ class CredentialFormDelegate(
         _state.update {
             it.copy(
                 selectedConnectionId = null,
+                editingConnectionId = null,
                 hasCredentials = false,
                 credentialsValid = false,
                 clientId = "",
                 apiKey = "",
                 apiSecret = "",
                 passphrase = "",
+                withdrawalsWarned = false,
                 connectionName = "",
                 credentialsError = null, credentialsErrorRes = 0
             )
@@ -242,11 +284,11 @@ class CredentialFormDelegate(
     }
 
     fun setApiKey(value: String) {
-        _state.update { it.copy(apiKey = value, credentialsError = null, credentialsErrorRes = 0) }
+        _state.update { it.copy(apiKey = value, withdrawalsWarned = false, credentialsError = null, credentialsErrorRes = 0) }
     }
 
     fun setApiSecret(value: String) {
-        _state.update { it.copy(apiSecret = value, credentialsError = null, credentialsErrorRes = 0) }
+        _state.update { it.copy(apiSecret = value, withdrawalsWarned = false, credentialsError = null, credentialsErrorRes = 0) }
     }
 
     fun setPassphrase(value: String) {
@@ -263,8 +305,9 @@ class CredentialFormDelegate(
         val exchange = state.selectedExchange ?: return
 
         // Validate connection name when required (2+ connections on this exchange)
-        val trimmedName = state.connectionName.trim()
-        if (state.requireConnectionName && trimmedName.isEmpty()) {
+        val editingId = state.editingConnectionId
+        val trimmedName = if (editingId == null) state.connectionName.trim() else ""
+        if (editingId == null && state.requireConnectionName && trimmedName.isEmpty()) {
             _state.update { it.copy(credentialsErrorRes = R.string.exchanges_connection_name_required) }
             return
         }
@@ -282,7 +325,9 @@ class CredentialFormDelegate(
                 apiSecret = state.apiSecret,
                 passphrase = state.passphrase.takeIf { it.isNotBlank() },
                 clientId = state.clientId.takeIf { it.isNotBlank() },
-                connectionName = trimmedName.takeIf { it.isNotEmpty() }
+                connectionName = trimmedName.takeIf { it.isNotEmpty() },
+                existingConnectionId = editingId,
+                allowWithdrawals = state.withdrawalsWarned
             )
 
             when (result) {
@@ -304,6 +349,7 @@ class CredentialFormDelegate(
                         )
                     }
                 }
+                is CredentialValidationResult.WithdrawalsAllowed -> notifyWithdrawalsAllowed()
                 is CredentialValidationResult.NetworkError -> {
                     _state.update {
                         it.copy(
@@ -313,6 +359,17 @@ class CredentialFormDelegate(
                     }
                 }
             }
+        }
+    }
+
+    /** Warn once that the key can withdraw; the next attempt with the same key saves it. */
+    fun notifyWithdrawalsAllowed() {
+        _state.update {
+            it.copy(
+                isValidatingCredentials = false,
+                withdrawalsWarned = true,
+                credentialsErrorRes = R.string.credentials_withdrawals_allowed
+            )
         }
     }
 

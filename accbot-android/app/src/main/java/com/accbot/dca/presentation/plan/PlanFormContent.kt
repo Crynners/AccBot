@@ -29,7 +29,6 @@ import com.accbot.dca.presentation.components.AmountInputWithPresets
 import com.accbot.dca.presentation.components.ChipGroup
 import com.accbot.dca.presentation.components.FrequencyDropdown
 import com.accbot.dca.presentation.components.MonthlyCostEstimateCard
-import com.accbot.dca.presentation.components.QrScannerButton
 import com.accbot.dca.presentation.components.ScheduleBuilder
 import com.accbot.dca.presentation.components.SectionTitle
 import com.accbot.dca.presentation.components.StrategySelectionSection
@@ -39,7 +38,7 @@ import com.accbot.dca.presentation.components.getFiatIconRes
 /**
  * Shared plan configuration form used by AddPlanScreen, FirstPlanScreen, and EditPlanScreen.
  * Renders: crypto/fiat selection, amount, frequency, strategy, monthly estimate,
- * auto-withdrawal, target amount, and error message.
+ * target amount, and error message.
  *
  * Does NOT include exchange selection, credentials, or the submit button –
  * those are screen-specific.
@@ -56,8 +55,6 @@ fun PlanFormContent(
     onFrequencySelected: (DcaFrequency) -> Unit,
     onCronExpressionChanged: (String) -> Unit,
     onStrategySelected: (DcaStrategy) -> Unit,
-    onWithdrawalEnabledChanged: (Boolean) -> Unit,
-    onWithdrawalAddressChanged: (String) -> Unit,
     onTargetAmountChanged: (String) -> Unit,
     modifier: Modifier = Modifier,
     exchange: Exchange? = null,
@@ -217,52 +214,6 @@ fun PlanFormContent(
                     fiat = state.selectedFiat,
                     isClassic = state.selectedStrategy is DcaStrategy.Classic
                 )
-            }
-
-            // Auto-withdrawal toggle
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(role = Role.Switch) { onWithdrawalEnabledChanged(!state.withdrawalEnabled) }
-                        .semantics(mergeDescendants = true) { role = Role.Switch },
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.add_plan_auto_withdrawal), fontWeight = FontWeight.SemiBold)
-                        Text(
-                            stringResource(R.string.add_plan_auto_withdrawal_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = state.withdrawalEnabled,
-                        onCheckedChange = null,
-                        modifier = Modifier.clearAndSetSemantics {}
-                    )
-                }
-
-                if (state.withdrawalEnabled) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = state.withdrawalAddress,
-                        onValueChange = onWithdrawalAddressChanged,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.add_plan_wallet_address, state.selectedCrypto)) },
-                        singleLine = true,
-                        isError = state.addressError != null,
-                        supportingText = if (state.addressError != null) {
-                            { Text(state.addressError, color = MaterialTheme.colorScheme.error) }
-                        } else null,
-                        trailingIcon = {
-                            QrScannerButton(
-                                onScanResult = onWithdrawalAddressChanged
-                            )
-                        }
-                    )
-                }
             }
 
             // Target amount

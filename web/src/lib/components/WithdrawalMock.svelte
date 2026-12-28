@@ -1,6 +1,6 @@
 <script>
-  import { inview } from '$lib/inview.js';
-  import { fmtNum, tpl } from '$lib/format.js';
+  import { inview } from '#lib/inview.js';
+  import { fmtNum, tpl } from '#lib/format.js';
 
   let { t, lang } = $props();
 

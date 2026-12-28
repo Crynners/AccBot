@@ -1,5 +1,5 @@
 <script>
-  import { fmtMoney, fmtNum, tpl } from '$lib/format.js';
+  import { fmtMoney, fmtNum, tpl } from '#lib/format.js';
 
   let { t, lang } = $props();
 

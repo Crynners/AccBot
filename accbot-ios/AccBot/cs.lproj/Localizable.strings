@@ -78,7 +78,7 @@
 
 /* ===== Onboarding — Security ===== */
 "Your Security Matters" = "Vaše klíče, vaše krypto";
-"AccBot is designed with a decentralized, security-first architecture." = "AccBot je navržen s důrazem na bezpečnost. Vaše API klíče nikdy neopustí vaše zařízení.";
+"AccBot is designed with security-first principles. Your API keys stay on your device and go only to your exchange. They leave it only if you back them up or share them yourself." = "AccBot je navržen s důrazem na bezpečnost. Vaše API klíče zůstávají v zařízení a posílají se jen vaší burze. Jinam se dostanou, jen když je sami zazálohujete nebo nasdílíte.";
 "Local-Only Storage" = "Pouze lokální úložiště";
 "All data stays on your device. Nothing is sent to external servers." = "Všechna data zůstávají na vašem zařízení. Nic není odesíláno na servery.";
 "Keychain Encryption" = "Šifrování Keychain";
@@ -334,13 +334,11 @@
 /* ===== Add / Edit Plan ===== */
 "Create DCA Plan" = "Vytvořit DCA plán";
 "Edit Plan" = "Upravit plán";
-"Scan Wallet QR" = "Skenovat QR peněženky";
 "No exchanges configured. Add one in Settings." = "Žádné burzy nakonfigurovány. Přidejte jednu v Nastavení.";
 "Strategy" = "Strategie";
 "Auto-Withdrawal" = "Automatický výběr";
-"Automatically withdraw to your wallet after purchase" = "Automaticky odeslat do vaší peněženky po nákupu";
-"Wallet Address" = "Adresa peněženky";
-"Enter wallet address" = "Zadejte adresu peněženky";
+"AccBot does not send withdrawals. If you enabled withdrawals on this plan's API key, turn them off on the exchange." = "AccBot výběry neodesílá. Pokud jste u API klíče tohoto plánu povolili výběry, na burze je vypněte.";
+"Confirm it is you. The file will contain API keys." = "Potvrďte, že jste to vy. Soubor bude obsahovat API klíče.";
 "Estimated Monthly Cost" = "Měsíční odhad";
 "Creating..." = "Vytvářím…";
 "Plan Not Found" = "Plán nenalezen";

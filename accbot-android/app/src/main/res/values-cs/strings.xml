@@ -319,7 +319,7 @@
     <string name="settings_delete_all_data">Smazat všechna data</string>
     <string name="settings_delete_all_subtitle">Odstranit vše a restartovat aplikaci</string>
     <string name="settings_delete_dialog_title">Smazat všechna data?</string>
-    <string name="settings_delete_dialog_text">Tím se odstraní všechny DCA plány, historie transakcí, oznámení a uložené přihlašovací údaje. Aplikace se restartuje. Tuto akci nelze vrátit zpět.</string>
+    <string name="settings_delete_dialog_text">Tím se odstraní všechny DCA plány, historie transakcí, oznámení, uložené přihlašovací údaje a plány, které vám někdo nasdílel, a to v ostrém i sandbox režimu. Aplikace se restartuje. Tuto akci nelze vrátit zpět.</string>
     <string name="settings_restart_required">Vyžadován restart</string>
     <string name="settings_restart_sandbox_on">Přepnutí do sandbox režimu vyžaduje restart aplikace. Vaše produkční data zůstanou bezpečně v oddělené databázi.</string>
     <string name="settings_restart_sandbox_off">Přepnutí do produkčního režimu vyžaduje restart aplikace. Vaše sandbox data zůstanou bezpečně v oddělené databázi.</string>
@@ -394,9 +394,6 @@
     <string name="add_plan_purchase_frequency">Frekvence nákupu</string>
     <string name="add_plan_dca_strategy">DCA strategie</string>
     <string name="add_plan_strategy_info">Info o strategii</string>
-    <string name="add_plan_auto_withdrawal">Automatický výběr</string>
-    <string name="add_plan_auto_withdrawal_desc">Automaticky odeslat do vaší peněženky</string>
-    <string name="add_plan_wallet_address">Adresa %1$s peněženky</string>
     <string name="add_plan_create">Vytvořit DCA plán</string>
     <string name="add_plan_title_sell_only">Vytvořit plán pro prodej</string>
     <string name="add_plan_create_sell_only">Vytvořit plán pro prodej</string>
@@ -419,6 +416,7 @@
     <string name="plan_details_frequency">Frekvence</string>
     <string name="plan_details_next_execution">Další provedení</string>
     <string name="plan_details_auto_withdrawal">Automatický výběr</string>
+    <string name="plan_details_auto_withdrawal_unavailable">AccBot výběry neodesílá. Pokud jste u API klíče tohoto plánu povolili výběry, na burze je vypněte.</string>
     <string name="plan_details_invested">Investováno</string>
     <string name="plan_details_accumulated">Nakoupeno</string>
     <string name="plan_details_avg_price">Prům. cena</string>
@@ -532,6 +530,8 @@
     <string name="exchange_detail_saved">Přihlašovací údaje uloženy</string>
     <string name="exchange_detail_edit_credentials">API přihlašovací údaje</string>
     <string name="exchange_detail_credentials_title">API přihlašovací údaje</string>
+    <string name="exchange_detail_replace_hint">Pro toto připojení je uložený klíč, který se zde nezobrazuje. Chcete-li ho vyměnit, zadejte nový. Vaše plány zůstanou beze změny.</string>
+    <string name="credentials_withdrawals_allowed">Tento klíč dovoluje výběry nebo převody, které AccBot nepotřebuje. Doporučujeme vytvořit klíč bez nich. Pokud ho přesto chcete použít, potvrďte znovu.</string>
     <string name="exchange_detail_import_subtitle_plans">Import pro %1$d plán(ů)</string>
     <string name="exchange_detail_import_no_plans">Žádné DCA plány na této burze</string>
 
@@ -550,7 +550,7 @@
     <string name="add_exchange_open_testnet">Otevřít %1$s Testnet</string>
     <string name="add_exchange_open_api_page">Otevřít %1$s API stránku</string>
     <string name="add_exchange_testnet_info">Testovací přihlašovací údaje jsou oddělené od vašeho skutečného účtu na burze. Testovací prostředky jsou poskytovány zdarma.</string>
-    <string name="add_exchange_security_tip">Bezpečnostní tip: Povolte pouze obchodní oprávnění. Oprávnění k výběru udělujte pouze pokud plánujete používat automatický výběr.</string>
+    <string name="add_exchange_security_tip">Bezpečnostní tip: Povolte pouze obchodní oprávnění. Výběry nikdy nepovolujte, AccBot je nepotřebuje.</string>
     <string name="add_exchange_i_have_keys">Mám své API klíče</string>
     <string name="add_exchange_enter_credentials">Zadejte přihlašovací údaje pro %1$s API</string>
     <string name="add_exchange_connect">Připojit burzu</string>
@@ -658,7 +658,7 @@
 
     <!-- Onboarding - Security -->
     <string name="security_title">Vaše klíče, vaše krypto</string>
-    <string name="security_subtitle">AccBot je navržen s důrazem na bezpečnost. Vaše API klíče nikdy neopustí vaše zařízení.</string>
+    <string name="security_subtitle">AccBot je navržen s důrazem na bezpečnost. Vaše API klíče zůstávají v zařízení a posílají se jen vaší burze. Jinam se dostanou, jen když je sami zazálohujete nebo nasdílíte.</string>
     <string name="security_local_title">Pouze lokální úložiště</string>
     <string name="security_local_desc">Přihlašovací údaje šifrovány AES-256 a uloženy pouze na vašem zařízení</string>
     <string name="security_no_cloud_title">Žádná synchronizace s cloudem</string>
@@ -667,7 +667,7 @@
     <string name="security_keystore_desc">Šifrovací klíče chráněny hardwarovým zabezpečením</string>
     <string name="security_direct_title">Přímá API volání</string>
     <string name="security_direct_desc">Komunikace probíhá přímo s burzami přes HTTPS</string>
-    <string name="security_tip">Tip: Vytvořte API klíče pouze s oprávněním k obchodování. Oprávnění k výběru udělujte pouze pokud plánujete používat automatický výběr.</string>
+    <string name="security_tip">Tip: Vytvořte API klíče pouze s oprávněním k obchodování. Výběry nikdy nepovolujte, AccBot je nepotřebuje.</string>
     <string name="security_i_understand">Rozumím</string>
 
     <!-- Onboarding - Exchange Setup -->
@@ -812,6 +812,8 @@
     <string name="biometric_lock_disabled">Vypnuto</string>
     <string name="biometric_prompt_title">Odemknout AccBot</string>
     <string name="biometric_prompt_subtitle">Ověřte svou identitu</string>
+    <string name="biometric_export_keys_title">Potvrďte, že jste to vy</string>
+    <string name="biometric_export_keys_subtitle">Soubor bude obsahovat API klíče</string>
     <string name="biometric_prompt_negative">Zrušit</string>
     <string name="biometric_not_available">Biometrické ověření není na tomto zařízení dostupné</string>
     <string name="biometric_lock_unlock">Klepněte pro odemčení</string>

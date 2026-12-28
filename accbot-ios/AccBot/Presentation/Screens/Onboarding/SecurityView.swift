@@ -28,7 +28,7 @@ struct SecurityView: View {
                         .font(AccBotFonts.titleLarge)
                         .foregroundStyle(colors.onSurface)
 
-                    Text(String(localized: "AccBot is designed with a decentralized, security-first architecture."))
+                    Text(String(localized: "AccBot is designed with security-first principles. Your API keys stay on your device and go only to your exchange. They leave it only if you back them up or share them yourself."))
                         .font(AccBotFonts.body)
                         .foregroundStyle(colors.onSurfaceVariant)
                         .multilineTextAlignment(.center)

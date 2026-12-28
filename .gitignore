@@ -426,3 +426,7 @@ nul
 
 # Local build and audit outputs (.aab, PDF)
 /output/
+
+# Device crash reports contain device identifiers
+crash-logs/
+*.ips

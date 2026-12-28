@@ -167,46 +167,6 @@ private fun EditPlanPreviewContent() {
                 )
             }
 
-            // Auto-withdrawal toggle
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.add_plan_auto_withdrawal),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = stringResource(R.string.add_plan_auto_withdrawal_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = state.withdrawalEnabled,
-                        onCheckedChange = {},
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = successColor(),
-                            checkedTrackColor = successColor().copy(alpha = 0.5f)
-                        )
-                    )
-                }
-
-                if (state.withdrawalEnabled) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = state.withdrawalAddress,
-                        onValueChange = {},
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.add_plan_wallet_address, state.crypto)) },
-                        singleLine = true
-                    )
-                }
-            }
-
             // Save button
             item {
                 Button(

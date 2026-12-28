@@ -191,6 +191,13 @@ final class SharedPlanCodecTests: XCTestCase {
         store.delete(shareId)
         XCTAssertTrue(store.plans.isEmpty)
         XCTAssertNil(vault.get(shareId))
+
+        try store.save(newer, credentials: key)
+        let ownShareId = store.shareIdForOwnPlan(1, isSandbox: false)
+        store.deleteAll()
+        XCTAssertTrue(store.plans.isEmpty)
+        XCTAssertNil(vault.get(shareId))
+        XCTAssertNotEqual(store.shareIdForOwnPlan(1, isSandbox: false), ownShareId)
     }
 }
 
@@ -199,4 +206,5 @@ private final class FakeVault: SharedPlanKeyVault {
     func get(_ shareId: String) -> ExchangeCredentials? { keys[shareId] }
     func put(_ shareId: String, credentials: ExchangeCredentials) throws { keys[shareId] = credentials }
     func remove(_ shareId: String) { keys.removeValue(forKey: shareId) }
+    func clear() { keys.removeAll() }
 }

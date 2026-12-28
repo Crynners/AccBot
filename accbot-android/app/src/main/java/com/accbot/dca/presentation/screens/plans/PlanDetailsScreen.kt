@@ -800,12 +800,14 @@ fun PlanDetailsScreen(
                                         }
                                     }
 
-                                    if (plan.withdrawalEnabled && plan.withdrawalAddress != null) {
+                                    // Plans saved while the form still offered auto-withdrawal: nothing was
+                                    // ever sent, so tell the user the key does not need that permission.
+                                    if (plan.withdrawalEnabled) {
                                         HorizontalDivider()
                                         PlanConfigRow(
-                                            icon = Icons.AutoMirrored.Filled.Send,
+                                            icon = Icons.Default.Warning,
                                             label = stringResource(R.string.plan_details_auto_withdrawal),
-                                            value = "${plan.withdrawalAddress.take(8)}...${plan.withdrawalAddress.takeLast(8)}"
+                                            value = stringResource(R.string.plan_details_auto_withdrawal_unavailable)
                                         )
                                     }
                                 }

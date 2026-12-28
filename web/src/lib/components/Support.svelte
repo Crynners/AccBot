@@ -1,6 +1,6 @@
 <script>
   import QRCode from 'qrcode';
-  import { LIGHTNING_ADDRESS } from '$lib/i18n.js';
+  import { LIGHTNING_ADDRESS } from '#lib/i18n.js';
 
   let { t } = $props();
 

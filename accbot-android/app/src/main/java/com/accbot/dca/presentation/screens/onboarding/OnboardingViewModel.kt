@@ -124,8 +124,6 @@ class OnboardingViewModel @Inject constructor(
                     frequency = form.selectedFrequency,
                     cronExpression = if (form.selectedFrequency == DcaFrequency.CUSTOM) form.cronExpression else null,
                     strategy = form.selectedStrategy,
-                    withdrawalEnabled = form.withdrawalEnabled,
-                    withdrawalAddress = if (form.withdrawalEnabled) form.withdrawalAddress.trim() else null,
                     targetAmount = form.targetAmount.toBigDecimalOrNull(),
                     name = form.name.trim()
                 )

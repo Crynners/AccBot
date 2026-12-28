@@ -307,7 +307,7 @@ fun AddPlanScreen(
                 }
             }
 
-            // Plan form (crypto, fiat, amount, frequency, strategy, withdrawal, target)
+            // Plan form (crypto, fiat, amount, frequency, strategy, target)
             if (cred.selectedExchange != null) {
                 PlanFormContent(
                     state = uiState.planForm,
@@ -320,8 +320,6 @@ fun AddPlanScreen(
                     onFrequencySelected = viewModel.planForm::selectFrequency,
                     onCronExpressionChanged = viewModel.planForm::setCronExpression,
                     onStrategySelected = viewModel.planForm::selectStrategy,
-                    onWithdrawalEnabledChanged = viewModel.planForm::setWithdrawalEnabled,
-                    onWithdrawalAddressChanged = viewModel.planForm::setWithdrawalAddress,
                     onTargetAmountChanged = viewModel.planForm::setTargetAmount,
                     exchange = cred.selectedExchange,
                     errorMessage = uiState.errorMessage,
