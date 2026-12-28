@@ -31,7 +31,7 @@ import org.robolectric.RobolectricTestRunner
 
 /** Replacing the API key of an existing connection from the exchange detail. */
 @RunWith(RobolectricTestRunner::class)
-class ReplaceCredentialsTest {
+internal class ReplaceCredentialsTest {
     private lateinit var db: DcaDatabase
     private lateinit var store: CredentialsStore
     private lateinit var delegate: CredentialFormDelegate

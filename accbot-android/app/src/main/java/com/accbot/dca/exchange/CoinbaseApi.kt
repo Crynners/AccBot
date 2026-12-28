@@ -34,7 +34,7 @@ class CoinbaseApi(
 
     private val jsonMediaType = "application/json".toMediaType()
 
-    /** Created on first use, so that a key of an unsupported kind fails the request, not the constructor. */
+    // Created on first use, so that a key of an unsupported kind fails the request, not the constructor.
     private val key by lazy { CoinbaseKey(credentials.apiKey, credentials.apiSecret) }
 
     private fun authorizedRequest(method: String, path: String): Request.Builder {

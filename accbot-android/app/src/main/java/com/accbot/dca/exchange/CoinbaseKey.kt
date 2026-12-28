@@ -77,7 +77,7 @@ internal class CoinbaseKey(private val name: String, secret: String) {
 
         private val PEM = Regex("-----BEGIN (EC )?PRIVATE KEY-----(.+?)-----END", RegexOption.DOT_MATCHES_ALL)
 
-        /** Version 0 and the algorithm "EC key on P-256", which PKCS#8 puts before the key. */
+        // Version 0 and the algorithm "EC key on P-256", which PKCS#8 puts before the key.
         private val PKCS8_EC_P256_PREFIX =
             BigInteger("020100301306072a8648ce3d020106082a8648ce3d030107", 16).toByteArray()
 
