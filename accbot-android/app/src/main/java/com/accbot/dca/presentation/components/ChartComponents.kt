@@ -116,6 +116,7 @@ internal val cryptoGroupColors = mapOf(
     "ADA" to Color(0xFF0033AD),
     "SOL" to Color(0xFF9945FF),
     "DOT" to Color(0xFFE6007A),
+    "XNO" to Color(0xFF209CE9),
 )
 internal val defaultCryptoGroupColor = Color(0xFF888888)
 internal fun colorForCrypto(crypto: String): Color =
@@ -440,6 +441,7 @@ fun PortfolioLineChart(
     val adaPriceStyleLine = LineCartesianLayer.rememberLine(fill = LineCartesianLayer.LineFill.single(fill(Color(0xFF0033AD))))
     val solPriceStyleLine = LineCartesianLayer.rememberLine(fill = LineCartesianLayer.LineFill.single(fill(Color(0xFF9945FF))))
     val dotPriceStyleLine = LineCartesianLayer.rememberLine(fill = LineCartesianLayer.LineFill.single(fill(Color(0xFFE6007A))))
+    val xnoPriceStyleLine = LineCartesianLayer.rememberLine(fill = LineCartesianLayer.LineFill.single(fill(Color(0xFF209CE9))))
     val defaultCryptoPriceStyle = LineCartesianLayer.rememberLine(fill = LineCartesianLayer.LineFill.single(fill(defaultCryptoGroupColor)))
 
     val cryptoPriceStylesMap = mapOf(
@@ -451,6 +453,7 @@ fun PortfolioLineChart(
         "ADA" to adaPriceStyleLine,
         "SOL" to solPriceStyleLine,
         "DOT" to dotPriceStyleLine,
+        "XNO" to xnoPriceStyleLine,
     )
 
     // Crypto group accumulated line styles (alpha 0.6)
@@ -462,6 +465,7 @@ fun PortfolioLineChart(
     val adaAccStyleLine = LineCartesianLayer.rememberLine(fill = LineCartesianLayer.LineFill.single(fill(Color(0xFF0033AD).copy(alpha = 0.6f))))
     val solAccStyleLine = LineCartesianLayer.rememberLine(fill = LineCartesianLayer.LineFill.single(fill(Color(0xFF9945FF).copy(alpha = 0.6f))))
     val dotAccStyleLine = LineCartesianLayer.rememberLine(fill = LineCartesianLayer.LineFill.single(fill(Color(0xFFE6007A).copy(alpha = 0.6f))))
+    val xnoAccStyleLine = LineCartesianLayer.rememberLine(fill = LineCartesianLayer.LineFill.single(fill(Color(0xFF209CE9).copy(alpha = 0.6f))))
     val defaultCryptoAccStyle = LineCartesianLayer.rememberLine(fill = LineCartesianLayer.LineFill.single(fill(defaultCryptoGroupColor.copy(alpha = 0.6f))))
 
     val cryptoAccStylesMap = mapOf(
@@ -473,6 +477,7 @@ fun PortfolioLineChart(
         "ADA" to adaAccStyleLine,
         "SOL" to solAccStyleLine,
         "DOT" to dotAccStyleLine,
+        "XNO" to xnoAccStyleLine,
     )
 
     // Build visible line lists for each layer

@@ -48,7 +48,7 @@ enum class Exchange(
         displayName = "Kraken",
         logoRes = R.drawable.ic_exchange_kraken,
         supportedFiats = listOf("EUR", "USD", "GBP"),
-        supportedCryptos = listOf("BTC", "ETH", "SOL", "DOT"),
+        supportedCryptos = listOf("BTC", "ETH", "SOL", "DOT", "XNO"),
         minOrderSize = mapOf("EUR" to BigDecimal("10"), "USD" to BigDecimal("10")),
         sandboxSupport = SandboxSupport.FUTURES_ONLY
     ),

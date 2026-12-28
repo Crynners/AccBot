@@ -153,6 +153,7 @@ fun getCryptoIconRes(crypto: String): Int? = when (crypto.uppercase()) {
     "LTC" -> R.drawable.ic_crypto_ltc
     "ADA" -> R.drawable.ic_crypto_ada
     "DOT" -> R.drawable.ic_crypto_dot
+    "XNO" -> R.drawable.ic_crypto_xno
     else -> null
 }
 

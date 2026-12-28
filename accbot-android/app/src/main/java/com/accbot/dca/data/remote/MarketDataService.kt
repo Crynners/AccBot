@@ -58,6 +58,7 @@ class MarketDataService @Inject constructor(
             "SOL" to "solana",
             "ADA" to "cardano",
             "DOT" to "polkadot",
+            "XNO" to "nano",
             "LTC" to "litecoin",
             "XRP" to "ripple",
             "DOGE" to "dogecoin"
