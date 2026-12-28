@@ -39,6 +39,7 @@ object FakeAndroidKeyStore {
         })
     }
 
+    /** Generates AES keys and stores them under the requested alias. */
     class AesGenerator : KeyGeneratorSpi() {
         private val delegate = KeyGenerator.getInstance("AES", "SunJCE")
         private lateinit var alias: String
@@ -53,6 +54,7 @@ object FakeAndroidKeyStore {
         override fun engineGenerateKey(): SecretKey = delegate.generateKey().also { keys[alias] = it }
     }
 
+    /** Serves the generated keys; certificates are not supported. */
     class Store : KeyStoreSpi() {
         override fun engineGetKey(alias: String, password: CharArray?): Key? = keys[alias]
         override fun engineContainsAlias(alias: String) = keys.containsKey(alias)

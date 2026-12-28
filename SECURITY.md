@@ -5,7 +5,8 @@ Do not open a public issue or pull request with the details.
 
 ## Reporting a vulnerability
 
-Write to **crynners@gmail.com** with "AccBot security" in the subject. Please include:
+Write to <crynners@gmail.com> with "AccBot security" in the subject.
+Please include:
 
 - the app version and platform (Android, iOS or website),
 - what an attacker could do and the steps to reproduce it,
@@ -13,12 +14,13 @@ Write to **crynners@gmail.com** with "AccBot security" in the subject. Please in
 
 Never send real API keys, passwords or backup files.
 
-We will confirm the report, tell you what we plan to do, and agree with you on when the
-details can be published. Please give us time to release a fix first.
+We will confirm the report, tell you what we plan to do, and agree with you on
+when the details can be published. Please give us time to release a fix first.
 
 ## Supported versions
 
-Fixes go into the newest release only. Please check that you use the latest version from
+Fixes go into the newest release only. Please check that you use the latest
+version from
 [Google Play](https://play.google.com/store/apps/details?id=com.accbot.dca) or
 [GitHub Releases](https://github.com/Crynners/AccBot/releases).
 

@@ -37,6 +37,8 @@ class ReplaceCredentialsTest {
     private lateinit var main: ExchangeConnectionEntity
     private lateinit var savings: ExchangeConnectionEntity
     private val api = FakeExchangeApi()
+    private val savingsKey = "savings"
+    private val withdrawalKey = "risky"
 
     @Before
     fun setUp() = runBlocking {
@@ -53,7 +55,7 @@ class ReplaceCredentialsTest {
         main = connection("")
         savings = connection("Spoření")
         store.saveCredentials(main.id, key("main"), isSandbox = false)
-        store.saveCredentials(savings.id, key("savings"), isSandbox = false)
+        store.saveCredentials(savings.id, key(savingsKey), isSandbox = false)
         delegate = CredentialFormDelegate(
             store, ValidateAndSaveCredentialsUseCase({ api }, store, repository, preferences),
             preferences, CoroutineScope(Dispatchers.Unconfined), repository
@@ -115,7 +117,7 @@ class ReplaceCredentialsTest {
 
         assertFalse(save("wrong"))
 
-        assertEquals("savings", keyOf(savings))
+        assertEquals(savingsKey, keyOf(savings))
         assertEquals(2, db.exchangeConnectionDao().getAll().size)
     }
 
@@ -124,15 +126,15 @@ class ReplaceCredentialsTest {
         delegate.initForConnection(savings)
         api.keyPermissions = ApiKeyPermissions(canTrade = true, canWithdraw = true)
 
-        assertFalse(save("risky"))
+        assertFalse(save(withdrawalKey))
         assertEquals(R.string.credentials_withdrawals_allowed, delegate.state.value.credentialsErrorRes)
-        assertEquals("savings", keyOf(savings))
+        assertEquals(savingsKey, keyOf(savings))
 
         var saved = false
         delegate.validateAndSaveCredentials { saved = true }
         runBlocking { delegate.state.first { !it.isValidatingCredentials } }
         assertTrue(saved)
-        assertEquals("risky", keyOf(savings))
+        assertEquals(withdrawalKey, keyOf(savings))
     }
 
     @Test
@@ -140,10 +142,10 @@ class ReplaceCredentialsTest {
         delegate.initForConnection(savings)
         api.keyPermissions = ApiKeyPermissions(canTrade = true, canWithdraw = true)
 
-        assertFalse(save("risky"))
+        assertFalse(save(withdrawalKey))
         assertFalse(save("another"))
 
-        assertEquals("savings", keyOf(savings))
+        assertEquals(savingsKey, keyOf(savings))
     }
 
     @Test

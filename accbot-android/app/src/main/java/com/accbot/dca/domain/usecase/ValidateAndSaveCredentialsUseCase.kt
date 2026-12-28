@@ -108,7 +108,8 @@ class ValidateAndSaveCredentialsUseCase internal constructor(
             val api = createApi(credentials)
             val isValid = api.validateCredentials()
 
-            if (isValid && !allowWithdrawals && !isSandbox && canWithdraw(api)) {
+            val checkWithdrawals = !allowWithdrawals && !isSandbox
+            if (isValid && checkWithdrawals && canWithdraw(api)) {
                 if (createdHere) connectionRepository.delete(connectionId, deletePlans = false)
                 CredentialValidationResult.WithdrawalsAllowed
             } else if (isValid) {

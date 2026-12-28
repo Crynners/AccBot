@@ -228,6 +228,8 @@ class SharedPlanStore internal constructor(
 
     interface ShareIdRegistry {
         fun shareIdFor(planId: Long, isSandbox: Boolean): String
+
+        /** Forgets all share IDs; a plan shared again gets a new one. */
         fun clear()
     }
 

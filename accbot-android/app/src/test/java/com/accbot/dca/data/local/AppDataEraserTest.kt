@@ -21,6 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 
+/** "Delete all data" with real encrypted storage and in-memory databases. */
 @RunWith(RobolectricTestRunner::class)
 class AppDataEraserTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
