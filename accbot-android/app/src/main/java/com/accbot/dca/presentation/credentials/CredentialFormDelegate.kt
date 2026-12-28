@@ -350,6 +350,7 @@ class CredentialFormDelegate(
                     }
                 }
                 is CredentialValidationResult.WithdrawalsAllowed -> notifyWithdrawalsAllowed()
+                is CredentialValidationResult.UnsupportedKey -> notifyUnsupportedKey()
                 is CredentialValidationResult.NetworkError -> {
                     _state.update {
                         it.copy(
@@ -369,6 +370,16 @@ class CredentialFormDelegate(
                 isValidatingCredentials = false,
                 withdrawalsWarned = true,
                 credentialsErrorRes = R.string.credentials_withdrawals_allowed
+            )
+        }
+    }
+
+    /** Tell the user that the exchange needs a key of another kind and how to create it. */
+    fun notifyUnsupportedKey() {
+        _state.update {
+            it.copy(
+                isValidatingCredentials = false,
+                credentialsErrorRes = R.string.credentials_coinbase_unsupported_key
             )
         }
     }

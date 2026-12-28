@@ -195,7 +195,7 @@ data class ExchangeCredentials(
     @SerializedName("exchange") val exchange: Exchange,
     @SerializedName("apiKey") val apiKey: String,
     @SerializedName("apiSecret") val apiSecret: String,
-    @SerializedName("passphrase") val passphrase: String? = null, // Some exchanges require this (KuCoin, Coinbase)
+    @SerializedName("passphrase") val passphrase: String? = null, // Some exchanges require this (KuCoin)
     @SerializedName("clientId") val clientId: String? = null    // Coinmate requires separate Client ID
 )
 

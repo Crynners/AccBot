@@ -22,6 +22,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -66,8 +67,8 @@ class ReplaceCredentialsTest {
     @After
     fun tearDown() = db.close()
 
-    private suspend fun connection(name: String): ExchangeConnectionEntity {
-        val id = db.exchangeConnectionDao().insert(ExchangeConnectionEntity(exchange = Exchange.COINMATE, name = name))
+    private suspend fun connection(name: String, exchange: Exchange = Exchange.COINMATE): ExchangeConnectionEntity {
+        val id = db.exchangeConnectionDao().insert(ExchangeConnectionEntity(exchange = exchange, name = name))
         return db.exchangeConnectionDao().getById(id)!!
     }
 
@@ -96,6 +97,17 @@ class ReplaceCredentialsTest {
         assertEquals("main", keyOf(main))
         assertEquals("savings-client", store.getCredentials(savings.id, isSandbox = false)?.clientId)
         assertEquals(2, db.exchangeConnectionDao().getAll().size)
+    }
+
+    @Test
+    fun `old kind of Coinbase key is refused and not saved`() = runBlocking {
+        val coinbase = connection("Coinbase", Exchange.COINBASE)
+        delegate.initForConnection(coinbase)
+
+        assertFalse(save("old"))
+
+        assertEquals(R.string.credentials_coinbase_unsupported_key, delegate.state.value.credentialsErrorRes)
+        assertNull(keyOf(coinbase))
     }
 
     @Test

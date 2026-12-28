@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.accbot.dca.R
 import com.accbot.dca.domain.model.Exchange
+import com.accbot.dca.exchange.CoinbaseKey
 import com.accbot.dca.presentation.ui.theme.accentColor
 import com.accbot.dca.presentation.ui.theme.successColor
 import androidx.compose.material.icons.filled.ContentPaste
@@ -78,7 +79,7 @@ fun CredentialsInputCard(
 
     // Determine field requirements based on exchange
     val needsClientId = exchange == Exchange.COINMATE
-    val needsPassphrase = exchange == Exchange.KUCOIN || exchange == Exchange.COINBASE
+    val needsPassphrase = exchange == Exchange.KUCOIN
     val isBinance = exchange == Exchange.BINANCE
     // The last field gets ImeAction.Done, others get ImeAction.Next
     val lastFieldImeAction = ImeAction.Done
@@ -197,6 +198,10 @@ fun CredentialsInputCard(
                             val text = clipboardManager.getText()?.text ?: return@OutlinedButton
                             val lines = text.lines().filter { it.isNotBlank() }
                             when {
+                                exchange == Exchange.COINBASE -> CoinbaseKey.splitPasted(text)?.let { (name, secret) ->
+                                    onApiKeyChange(name)
+                                    onApiSecretChange(secret)
+                                }
                                 needsClientId && lines.size >= 3 -> {
                                     // Coinmate: Private Key, Public Key, Client ID
                                     onApiSecretChange(lines[0].trim())
@@ -204,7 +209,7 @@ fun CredentialsInputCard(
                                     onClientIdChange(lines[2].trim())
                                 }
                                 needsPassphrase && lines.size >= 3 -> {
-                                    // KuCoin/Coinbase: API Key, API Secret, Passphrase
+                                    // KuCoin: API Key, API Secret, Passphrase
                                     onApiKeyChange(lines[0].trim())
                                     onApiSecretChange(lines[1].trim())
                                     onPassphraseChange(lines[2].trim())
@@ -493,7 +498,7 @@ fun CredentialsInputCard(
                     }
                 )
 
-                // KuCoin/Coinbase requires passphrase
+                // KuCoin requires passphrase
                 if (needsPassphrase) {
                     OutlinedTextField(
                         value = passphrase,
@@ -579,6 +584,6 @@ fun areCredentialsComplete(
 ): Boolean {
     if (apiKey.isBlank() || apiSecret.isBlank()) return false
     if (exchange == Exchange.COINMATE && clientId.isBlank()) return false
-    if ((exchange == Exchange.KUCOIN || exchange == Exchange.COINBASE) && passphrase.isBlank()) return false
+    if (exchange == Exchange.KUCOIN && passphrase.isBlank()) return false
     return true
 }

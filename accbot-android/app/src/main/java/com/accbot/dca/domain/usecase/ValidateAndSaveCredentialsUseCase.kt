@@ -5,6 +5,7 @@ import com.accbot.dca.data.local.UserPreferences
 import com.accbot.dca.data.repository.ExchangeConnectionRepository
 import com.accbot.dca.domain.model.Exchange
 import com.accbot.dca.domain.model.ExchangeCredentials
+import com.accbot.dca.exchange.CoinbaseKey
 import com.accbot.dca.exchange.ExchangeApi
 import com.accbot.dca.exchange.ExchangeApiFactory
 import kotlinx.coroutines.CancellationException
@@ -24,6 +25,8 @@ sealed class CredentialValidationResult {
      * call again with `allowWithdrawals = true` once the user accepted the risk.
      */
     data object WithdrawalsAllowed : CredentialValidationResult()
+    /** The secret is not the kind of key the exchange accepts. Nothing was sent or saved. */
+    data object UnsupportedKey : CredentialValidationResult()
 }
 
 /**
@@ -87,6 +90,10 @@ class ValidateAndSaveCredentialsUseCase internal constructor(
         // Coinmate requires Client ID
         if (exchange == Exchange.COINMATE && clientId.isNullOrBlank()) {
             return CredentialValidationResult.Error("Please enter your Client ID")
+        }
+
+        if (exchange == Exchange.COINBASE && !CoinbaseKey.isSupported(apiSecret)) {
+            return CredentialValidationResult.UnsupportedKey
         }
 
         // Build credentials

@@ -17,12 +17,8 @@ import java.time.Instant
 /**
  * Coinbase Advanced Trade API implementation
  *
- * Uses legacy API keys with HMAC-SHA256 authentication.
  * Production: https://api.coinbase.com
- *
- * Auth headers: CB-ACCESS-KEY, CB-ACCESS-SIGN, CB-ACCESS-TIMESTAMP, CB-ACCESS-PASSPHRASE
- * Prehash: timestamp + method + requestPath + body
- * Signature: HMAC-SHA256 with base64-decoded secret, result base64-encoded
+ * Every request is authorized by its own token signed with the user's key, see [CoinbaseKey].
  */
 class CoinbaseApi(
     private val credentials: ExchangeCredentials,
@@ -38,45 +34,20 @@ class CoinbaseApi(
 
     private val jsonMediaType = "application/json".toMediaType()
 
-    /**
-     * Create HMAC-SHA256 signature for Coinbase API authentication.
-     * Prehash string: timestamp + method + requestPath + body
-     */
-    private fun sign(timestamp: String, method: String, path: String, body: String = ""): String {
-        val prehash = "$timestamp$method$path$body"
-        return CryptoUtils.hmacSha256Base64Secret(prehash, credentials.apiSecret)
-    }
+    /** Created on first use, so that a key of an unsupported kind fails the request, not the constructor. */
+    private val key by lazy { CoinbaseKey(credentials.apiKey, credentials.apiSecret) }
 
-    /** Build an authenticated GET request */
-    private fun buildGetRequest(path: String): Request {
-        val timestamp = (System.currentTimeMillis() / 1000).toString()
-        val signature = sign(timestamp, "GET", path)
-
+    private fun authorizedRequest(method: String, path: String): Request.Builder {
+        val host = baseUrl.substringAfter("://")
         return Request.Builder()
             .url("$baseUrl$path")
-            .header("CB-ACCESS-KEY", credentials.apiKey)
-            .header("CB-ACCESS-SIGN", signature)
-            .header("CB-ACCESS-TIMESTAMP", timestamp)
-            .header("CB-ACCESS-PASSPHRASE", credentials.passphrase ?: "")
-            .get()
-            .build()
+            .header("Authorization", "Bearer ${key.bearerToken(method, host, path)}")
     }
 
-    /** Build an authenticated POST request */
-    private fun buildPostRequest(path: String, body: String): Request {
-        val timestamp = (System.currentTimeMillis() / 1000).toString()
-        val signature = sign(timestamp, "POST", path, body)
+    private fun buildGetRequest(path: String): Request = authorizedRequest("GET", path).get().build()
 
-        return Request.Builder()
-            .url("$baseUrl$path")
-            .header("CB-ACCESS-KEY", credentials.apiKey)
-            .header("CB-ACCESS-SIGN", signature)
-            .header("CB-ACCESS-TIMESTAMP", timestamp)
-            .header("CB-ACCESS-PASSPHRASE", credentials.passphrase ?: "")
-            .header("Content-Type", "application/json")
-            .post(body.toRequestBody(jsonMediaType))
-            .build()
-    }
+    private fun buildPostRequest(path: String, body: String): Request =
+        authorizedRequest("POST", path).post(body.toRequestBody(jsonMediaType)).build()
 
     override suspend fun validateCredentials(): Boolean = withContext(Dispatchers.IO) {
         try {
@@ -199,6 +170,9 @@ class CoinbaseApi(
             DcaResult.Error("Unexpected response format", retryable = false)
         } catch (e: java.io.IOException) {
             DcaResult.Error(e.message ?: "Network error", retryable = true, confirmedRejection = isPreSendFailure(e))
+        } catch (e: UnsupportedCoinbaseKeyException) {
+            // Nothing was sent, so there is no order to look for.
+            DcaResult.Error(e.message.orEmpty(), retryable = false, confirmedRejection = true)
         } catch (e: Exception) {
             DcaResult.Error(e.message ?: "Unknown error", retryable = false)
         }
@@ -299,7 +273,7 @@ class CoinbaseApi(
 
     override suspend fun getBalance(currency: String): BigDecimal? = withContext(Dispatchers.IO) {
         try {
-            val request = buildGetRequest("/api/v3/brokerage/accounts")
+            val request = buildGetRequest("/api/v3/brokerage/accounts?limit=$MAX_ACCOUNTS")
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string() ?: return@withContext null
                 if (!response.isSuccessful) return@withContext null
@@ -416,6 +390,9 @@ class CoinbaseApi(
 
     private companion object {
         const val AMOUNT_SCALE = 8
+
+        /** Coinbase returns 49 accounts by default, so the wanted currency could be missing. */
+        const val MAX_ACCOUNTS = 250
     }
 
     override suspend fun withdraw(
