@@ -25,8 +25,11 @@ object FakeAndroidKeyStore {
     private const val NAME = "AndroidKeyStore"
     private val keys = Collections.synchronizedMap(mutableMapOf<String, Key>())
 
+    /**
+     * Keeps keys from earlier tests: Robolectric runs AccBotApplication.onCreate before each
+     * test, which already encrypts preferences with the master key once the provider exists.
+     */
     fun install() {
-        keys.clear()
         Security.removeProvider(NAME)
         Security.addProvider(object : Provider(NAME, 1.0, "test") {
             init {
