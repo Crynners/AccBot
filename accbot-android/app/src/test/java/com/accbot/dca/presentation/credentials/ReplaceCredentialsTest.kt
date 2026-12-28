@@ -31,7 +31,7 @@ import org.robolectric.RobolectricTestRunner
 
 /** Replacing the API key of an existing connection from the exchange detail. */
 @RunWith(RobolectricTestRunner::class)
-internal class ReplaceCredentialsTest {
+class ReplaceCredentialsTest {
     private lateinit var db: DcaDatabase
     private lateinit var store: CredentialsStore
     private lateinit var delegate: CredentialFormDelegate
@@ -99,6 +99,7 @@ internal class ReplaceCredentialsTest {
         assertEquals(2, db.exchangeConnectionDao().getAll().size)
     }
 
+    /** Coinbase expired its HMAC keys, so saving one would leave a connection that cannot work. */
     @Test
     fun `old kind of Coinbase key is refused and not saved`() = runBlocking {
         val coinbase = connection("Coinbase", Exchange.COINBASE)
