@@ -7,9 +7,11 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.net.URLEncoder
 import java.time.Instant
 
 /**
@@ -337,6 +339,13 @@ class CoinbaseApi(
         }
     }
 
+    /**
+     * Returns every matching purchase in one page ([TradeHistoryPage.hasMore] is always false).
+     *
+     * Coinbase pages with its own cursor, which callers do not know. Moving [sinceTimestamp]
+     * forward instead would skip older fills. A failed page fails the whole call, because a
+     * partial history would leave a silent gap.
+     */
     override suspend fun getTradeHistory(
         crypto: String,
         fiat: String,
@@ -344,67 +353,69 @@ class CoinbaseApi(
         limit: Int
     ): TradeHistoryPage = withContext(Dispatchers.IO) {
         val productId = "$crypto-$fiat"
-        val path = buildString {
-            append("/api/v3/brokerage/orders/historical/fills?product_id=$productId")
-            append("&limit=$limit")
+        val basePath = buildString {
+            append("/api/v3/brokerage/orders/historical/fills?product_ids=$productId&limit=$limit")
+            if (sinceTimestamp != null) append("&start_sequence_timestamp=${encode(sinceTimestamp.toString())}")
         }
 
-        val request = buildGetRequest(path)
-        client.newCall(request).execute().use { response ->
-            val body = response.body?.string() ?: throw Exception("Empty response")
-
-            if (!response.isSuccessful) {
-                val errorMsg = try {
-                    JSONObject(body).optString("message", "HTTP ${response.code}")
-                } catch (_: Exception) { "HTTP ${response.code}" }
-                throw Exception(errorMsg)
-            }
-
-            val json = JSONObject(body)
-            val fills = json.optJSONArray("fills") ?: org.json.JSONArray()
-            val cursor = json.optString("cursor", "")
-            val trades = mutableListOf<HistoricalTrade>()
-
+        // Entries can move between pages while they load, so each one is taken only once.
+        val fillsById = linkedMapOf<String, JSONObject>()
+        var cursor = ""
+        do {
+            val page = fetchFillsPage(if (cursor.isEmpty()) basePath else "$basePath&cursor=${encode(cursor)}")
+            val fills = page.optJSONArray("fills") ?: JSONArray()
             for (i in 0 until fills.length()) {
                 val fill = fills.getJSONObject(i)
-                val side = fill.optString("side", "")
-                if (side != "BUY") continue
-
-                val size = BigDecimal(fill.optString("size", "0"))
-                val price = BigDecimal(fill.optString("price", "0"))
-                val commission = BigDecimal(fill.optString("commission", "0"))
-                val tradeTime = fill.optString("trade_time", "")
-
-                val timestamp = try {
-                    Instant.parse(tradeTime)
-                } catch (_: Exception) {
-                    Instant.now()
-                }
-
-                // Filter locally by sinceTimestamp
-                if (sinceTimestamp != null && !timestamp.isAfter(sinceTimestamp)) continue
-
-                trades.add(
-                    HistoricalTrade(
-                        orderId = fill.optString("trade_id", fill.optString("order_id", "")),
-                        timestamp = timestamp,
-                        crypto = crypto,
-                        fiat = fiat,
-                        cryptoAmount = size,
-                        fiatAmount = size.multiply(price).setScale(8, RoundingMode.HALF_UP),
-                        price = price,
-                        fee = commission,
-                        feeAsset = fiat,
-                        side = "BUY"
-                    )
-                )
+                fillsById.putIfAbsent(fill.optString("entry_id").ifEmpty { fill.toString() }, fill)
             }
 
-            TradeHistoryPage(
-                trades = trades,
-                hasMore = cursor.isNotBlank() && fills.length() >= limit
-            )
+            val next = if (page.isNull("cursor")) "" else page.optString("cursor")
+            val hasMore = next.isNotBlank() && fills.length() > 0
+            check(!hasMore || next != cursor) { "Coinbase returned the same history page twice" }
+            cursor = next
+        } while (hasMore)
+
+        val trades = fillsById.values
+            .filter { it.optString("side") == "BUY" && it.optString("product_id", productId) == productId }
+            .map { parseFill(it, crypto, fiat) }
+            .filter { sinceTimestamp == null || it.timestamp.isAfter(sinceTimestamp) }
+            .sortedBy { it.timestamp }
+        TradeHistoryPage(trades = trades, hasMore = false)
+    }
+
+    private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
+
+    private fun fetchFillsPage(path: String): JSONObject =
+        client.newCall(buildGetRequest(path)).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            check(response.isSuccessful) {
+                val message = runCatching { JSONObject(body).optString("message") }.getOrNull()
+                message.orEmpty().ifEmpty { "HTTP ${response.code}" }
+            }
+            JSONObject(body)
         }
+
+    private fun parseFill(fill: JSONObject, crypto: String, fiat: String): HistoricalTrade {
+        val size = BigDecimal(fill.optString("size", "0"))
+        val price = BigDecimal(fill.optString("price", "0"))
+        // Orders placed for an amount of fiat, like AccBot's own, report the size in fiat.
+        val sizeInFiat = fill.optBoolean("size_in_quote") && price.signum() > 0
+        return HistoricalTrade(
+            orderId = fill.optString("trade_id", fill.optString("order_id", "")),
+            timestamp = Instant.parse(fill.getString("trade_time")),
+            crypto = crypto,
+            fiat = fiat,
+            cryptoAmount = if (sizeInFiat) size.divide(price, AMOUNT_SCALE, RoundingMode.HALF_UP) else size,
+            fiatAmount = (if (sizeInFiat) size else size.multiply(price)).setScale(AMOUNT_SCALE, RoundingMode.HALF_UP),
+            price = price,
+            fee = BigDecimal(fill.optString("commission", "0")),
+            feeAsset = fiat,
+            side = "BUY"
+        )
+    }
+
+    private companion object {
+        const val AMOUNT_SCALE = 8
     }
 
     override suspend fun withdraw(
