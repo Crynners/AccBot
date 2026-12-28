@@ -1,5 +1,5 @@
 <script>
-  import { inview } from '$lib/inview.js';
+  import { inview } from '#lib/inview.js';
 
   let { t } = $props();
 

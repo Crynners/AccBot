@@ -5,8 +5,8 @@
   import WithdrawalMock from './WithdrawalMock.svelte';
   import QrScanMock from './QrScanMock.svelte';
   import Support from './Support.svelte';
-  import { fmtDate, fmtMoney, fmtNum, tpl } from '$lib/format.js';
-  import { tilt } from '$lib/tilt.js';
+  import { fmtDate, fmtMoney, fmtNum, tpl } from '#lib/format.js';
+  import { tilt } from '#lib/tilt.js';
 
   let { t, lang, isHome = true } = $props();
   const home = () => (isHome ? '#' : `/${lang}/`);

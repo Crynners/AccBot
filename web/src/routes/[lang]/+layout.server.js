@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { loadDict } from '$lib/locales.server.js';
+import { loadDict } from '#lib/locales.server.js';
 
 export function load({ params }) {
   const dict = loadDict(params.lang);

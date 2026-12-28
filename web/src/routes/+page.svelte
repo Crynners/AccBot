@@ -1,22 +1,5 @@
 <script>
-  import { LANGS, SITE_URL } from '$lib/i18n.js';
-
-  // Picks the visitor's language (old #cs links, saved choice, browser) and redirects to /<lang>/.
-  const detect = `(function () {
-    var L = ${JSON.stringify(LANGS)};
-    var h = location.hash.slice(1);
-    var s = null;
-    try { s = localStorage.getItem('accbot-lang'); } catch (e) {}
-    var c = [h, s].concat(navigator.languages || [navigator.language]);
-    var l = 'en';
-    for (var i = 0; i < c.length; i++) {
-      var x = (c[i] || '').toLowerCase().split('-')[0];
-      if (L.indexOf(x) >= 0) { l = x; break; }
-    }
-    var keep = h && L.indexOf(h) < 0 ? '#' + h : '';
-    location.replace('/' + l + '/' + keep);
-  })();`;
-  const redirect = '<scr' + 'ipt>' + detect + '</scr' + 'ipt>';
+  import { LANGS, SITE_URL } from '#lib/i18n.js';
 </script>
 
 <svelte:head>
@@ -35,8 +18,7 @@
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:image" content="{SITE_URL}/img/share-en.jpg" />
-  <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-  {@html redirect}
+  <script src="/js/detect-language.js" data-langs={LANGS.join(',')}></script>
   <noscript><meta http-equiv="refresh" content="0; url=/en/" /></noscript>
 </svelte:head>
 

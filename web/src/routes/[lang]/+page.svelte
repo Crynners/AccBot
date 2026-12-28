@@ -1,8 +1,8 @@
 <script>
   import { onMount } from 'svelte';
-  import Home from '$lib/components/Home.svelte';
-  import { exposeTranslator, translator } from '$lib/i18n.js';
-  import { initCompare } from '$lib/compare.js';
+  import Home from '#lib/components/Home.svelte';
+  import { exposeTranslator, translator } from '#lib/i18n.js';
+  import { initCompare } from '#lib/compare.js';
 
   let { data } = $props();
   const t = $derived(translator(data.dict));

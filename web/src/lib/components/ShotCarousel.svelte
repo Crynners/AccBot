@@ -1,5 +1,5 @@
 <script>
-  import { tpl } from '$lib/format.js';
+  import { tpl } from '#lib/format.js';
 
   /** @type {{ t: (k: string) => string, shots: { src: string, caption: string }[] }} */
   let { t, shots } = $props();
