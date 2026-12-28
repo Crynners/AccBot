@@ -2,6 +2,7 @@ package com.accbot.dca.exchange
 
 import com.accbot.dca.domain.model.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -10,6 +11,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.net.URLEncoder
 import java.time.Instant
 
 /**
@@ -20,7 +22,8 @@ import java.time.Instant
 class KrakenApi(
     private val credentials: ExchangeCredentials,
     private val isSandbox: Boolean = false,
-    private val client: OkHttpClient
+    private val client: OkHttpClient,
+    private val historyRetryDelayMs: Long = HISTORY_RETRY_DELAY_MS
 ) : ExchangeApi {
     override val exchange = Exchange.KRAKEN
 
@@ -327,6 +330,14 @@ class KrakenApi(
         }
     }
 
+    /**
+     * Returns every matching trade in one page ([TradeHistoryPage.hasMore] is always false).
+     *
+     * Kraken returns the newest trades first, so callers cannot page by moving
+     * [sinceTimestamp] forward: they would skip everything older than the first page.
+     * Kraken's own cursor is followed here instead, [limit] trades per request. A failed
+     * page fails the whole call, because a partial history would leave a silent gap.
+     */
     override suspend fun getTradeHistory(
         crypto: String,
         fiat: String,
@@ -334,21 +345,50 @@ class KrakenApi(
         limit: Int
     ): TradeHistoryPage = withContext(Dispatchers.IO) {
         val pair = mapPair(crypto, fiat)
-        val params = buildString {
+        val baseParams = buildString {
             append("pair=$pair")
+            append("&limit=${limit.coerceIn(1, MAX_HISTORY_PAGE_SIZE)}")
+            append("&with_cursor=true")
             if (sinceTimestamp != null) {
                 append("&start=${sinceTimestamp.plusSeconds(1).epochSecond}")
             }
         }
 
-        val (isSuccessful, code, body) = executePrivateRequest("/0/private/TradesHistory", params)
-        if (!isSuccessful) throw Exception("HTTP $code")
+        val trades = mutableListOf<HistoricalTrade>()
+        var cursor: String? = null
+        do {
+            val params = cursor?.let { "$baseParams&cursor=${URLEncoder.encode(it, "UTF-8")}" } ?: baseParams
+            val result = fetchTradesPage(params, retryRateLimit = cursor != null)
+            trades += parseBuyTrades(result.getJSONObject("trades"), crypto, fiat)
 
-        val json = JSONObject(body)
-        checkKrakenErrors(json)?.let { throw Exception(it) }
+            val next = result.optJSONObject("cursor")
+                ?.takeUnless { it.isNull("next") }?.optString("next")?.takeIf { it.isNotBlank() }
+            check(next == null || next != cursor) { "Kraken returned the same history page twice" }
+            cursor = next
+        } while (cursor != null)
 
-        val result = json.getJSONObject("result")
-        val tradesObj = result.getJSONObject("trades")
+        trades.sortBy { it.timestamp }
+        TradeHistoryPage(trades = trades, hasMore = false)
+    }
+
+    private suspend fun fetchTradesPage(params: String, retryRateLimit: Boolean): JSONObject {
+        var attempt = 1
+        while (true) {
+            val (isSuccessful, code, body) = executePrivateRequest("/0/private/TradesHistory", params)
+            if (!isSuccessful) throw Exception("HTTP $code")
+
+            val json = JSONObject(body)
+            val error = checkKrakenErrors(json) ?: return json.getJSONObject("result")
+            val canRetry = retryRateLimit && error.contains("Rate limit exceeded") && attempt < HISTORY_MAX_ATTEMPTS
+            check(canRetry) { error }
+
+            // A long history can use up Kraken's request allowance, which refills within seconds.
+            attempt++
+            delay(historyRetryDelayMs)
+        }
+    }
+
+    private fun parseBuyTrades(tradesObj: JSONObject, crypto: String, fiat: String): List<HistoricalTrade> {
         val trades = mutableListOf<HistoricalTrade>()
 
         val keys = tradesObj.keys()
@@ -359,7 +399,6 @@ class KrakenApi(
             val type = trade.optString("type", "")
             if (type != "buy") continue
 
-            val tradePair = trade.optString("pair", "")
             val vol = BigDecimal(trade.optString("vol", "0"))
             val cost = BigDecimal(trade.optString("cost", "0"))
             val fee = BigDecimal(trade.optString("fee", "0"))
@@ -381,14 +420,14 @@ class KrakenApi(
                 )
             )
         }
+        return trades
+    }
 
-        // Sort by timestamp ascending
-        trades.sortBy { it.timestamp }
-
-        TradeHistoryPage(
-            trades = trades,
-            hasMore = trades.size >= limit
-        )
+    private companion object {
+        /** Kraken's maximum for `limit`; its default is only 50. */
+        const val MAX_HISTORY_PAGE_SIZE = 100
+        const val HISTORY_MAX_ATTEMPTS = 5
+        const val HISTORY_RETRY_DELAY_MS = 6_000L
     }
 
     override suspend fun withdraw(crypto: String, amount: BigDecimal, address: String): Result<String> =
