@@ -101,6 +101,9 @@ struct DashboardAttentionSection: View {
 
     private var showSandbox: Bool { isSandbox && !viewModel.sandboxNoticeDismissed }
 
+    /// Missed purchases waiting for the user to confirm the orders.
+    @State private var confirmingMissed: MissedItem?
+
     private struct MissedItem: Identifiable {
         let plan: DcaPlan
         let count: Int
@@ -204,7 +207,7 @@ struct DashboardAttentionSection: View {
                     .font(AccBotFonts.label)
                     .disabled(isBuying)
                 Button {
-                    viewModel.buyMissedPurchases(planId: plan.id)
+                    confirmingMissed = MissedItem(plan: plan, count: count)
                 } label: {
                     if isBuying {
                         ProgressView()
@@ -216,6 +219,29 @@ struct DashboardAttentionSection: View {
                 .disabled(viewModel.buyingMissedPlanId != nil)
             }
         }
+        .alert(
+            String(localized: "Buy missed purchases?"),
+            isPresented: Binding(
+                get: { confirmingMissed?.id == plan.id },
+                set: { if !$0 { confirmingMissed = nil } }
+            ),
+            presenting: confirmingMissed
+        ) { item in
+            Button(String(localized: "Cancel"), role: .cancel) {}
+            Button(String(localized: "Buy missed")) {
+                viewModel.buyMissedPurchases(planId: item.plan.id, confirmedCount: item.count)
+            }
+        } message: { item in
+            Text(missedConfirmation(item))
+        }
+    }
+
+    private func missedConfirmation(_ item: MissedItem) -> String {
+        let total = AccBotFormatters.formatFiat(item.plan.amount * Decimal(item.count), symbol: item.plan.fiat)
+        let exchange = item.plan.exchange.displayName
+        return isSandbox
+            ? String(localized: "AccBot will send test orders on \(exchange): \(item.count), about \(total) in total. It stops at the first one that fails.")
+            : String(localized: "AccBot will send real orders on \(exchange): \(item.count), about \(total) in total. It stops at the first one that fails.")
     }
 
     private func guideMessage(_ pwb: DashboardViewModel.PlanWithBalance) -> String {

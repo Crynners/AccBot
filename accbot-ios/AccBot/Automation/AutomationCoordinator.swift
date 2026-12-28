@@ -32,10 +32,10 @@ final class AutomationCoordinator {
         return finished
     }
 
-    /// Buys the missed purchases of one plan and refreshes the safety nets.
+    /// Buys up to `limit` missed purchases of one plan and refreshes the safety nets.
     @discardableResult
-    func buyMissedPurchases(planId: Int64) async -> Bool {
-        let finished = await dependencies.dcaExecutionEngine.buyMissedPurchases(planId: planId)
+    func buyMissedPurchases(planId: Int64, limit: Int) async -> Bool {
+        let finished = await dependencies.dcaExecutionEngine.buyMissedPurchases(planId: planId, limit: limit)
         await refreshSafetyNets()
         return finished
     }

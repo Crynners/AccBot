@@ -25,6 +25,11 @@ final class MissedPurchaseDao {
         }
     }
 
+    /// Counts a purchase as missed again after its catch-up order failed.
+    func giveBack(planId: Int64) throws {
+        try dbPool.write { db in try Self.add(1, in: db, for: planId) }
+    }
+
     func observeAll() -> DatabasePublishers.Value<[Int64: Int]> {
         ValueObservation.tracking { db in try Self.fetchAll(in: db) }
             .publisher(in: dbPool, scheduling: .immediate)

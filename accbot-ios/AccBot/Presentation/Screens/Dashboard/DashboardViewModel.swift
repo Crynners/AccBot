@@ -436,12 +436,12 @@ final class DashboardViewModel: ObservableObject {
             .store(in: &cancellables)
     }
 
-    /// Buys the purchases a plan missed, one by one.
-    func buyMissedPurchases(planId: Int64) {
+    /// Buys the purchases a plan missed, one by one, at most as many as the user confirmed.
+    func buyMissedPurchases(planId: Int64, confirmedCount: Int) {
         guard buyingMissedPlanId == nil else { return }
         buyingMissedPlanId = planId
         Task {
-            let finished = await AutomationCoordinator.shared.buyMissedPurchases(planId: planId)
+            let finished = await AutomationCoordinator.shared.buyMissedPurchases(planId: planId, limit: confirmedCount)
             buyingMissedPlanId = nil
             let msg = finished
                 ? String(localized: "Check History for purchase outcomes.")

@@ -1055,6 +1055,9 @@
 "Missed purchases: %lld" = "Zmeškané nákupy: %lld";
 "%@: iOS didn't start AccBot in time, so scheduled purchases of %@ were skipped. Buy them now (about %@ in total) or skip them." = "%1$@: iOS AccBot nespustil včas, takže naplánované nákupy po %2$@ neproběhly. Dokupte je teď (celkem zhruba %3$@), nebo je přeskočte.";
 "Buy missed" = "Dokoupit";
+"Buy missed purchases?" = "Dokoupit zmeškané nákupy?";
+"AccBot will send real orders on %@: %lld, about %@ in total. It stops at the first one that fails." = "AccBot odešle na %1$@ skutečné příkazy. Počet: %2$lld, celkem zhruba %3$@. U prvního neúspěšného se zastaví.";
+"AccBot will send test orders on %@: %lld, about %@ in total. It stops at the first one that fails." = "AccBot odešle na %1$@ testovací příkazy. Počet: %2$lld, celkem zhruba %3$@. U prvního neúspěšného se zastaví.";
 "If iOS doesn't run a purchase on time, AccBot reminds you with a notification." = "Když iOS nákup nespustí včas, AccBot vám pošle připomínku.";
 "Set up a Shortcuts automation so iOS runs purchases at an exact time." = "Nastavte automatizaci ve Zkratkách, aby iOS spouštěl nákupy v přesný čas.";
 "Last purchase check" = "Poslední kontrola nákupů";

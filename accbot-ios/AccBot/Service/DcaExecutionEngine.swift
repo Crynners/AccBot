@@ -92,9 +92,12 @@ final class DcaExecutionEngine {
     }
 
     /// Buys the purchases a plan missed while iOS did not run AccBot, one by one.
-    /// - Returns: false when a purchase could not be sent and the rest were left for later.
+    /// Stops at the first purchase that fails, so one tap never sends a series of orders the
+    /// exchange refuses. The failed purchase stays counted as missed.
+    /// - Parameter limit: the number of purchases the user confirmed; never buys more.
+    /// - Returns: false when a purchase could not be sent or failed and the rest were left for later.
     @discardableResult
-    func buyMissedPurchases(planId: Int64) async -> Bool {
+    func buyMissedPurchases(planId: Int64, limit: Int) async -> Bool {
         guard !isExecuting, !Task.isCancelled else { return false }
         isExecuting = true
         defer { isExecuting = false }
@@ -102,14 +105,21 @@ final class DcaExecutionEngine {
         let isSandbox = userPreferences.isSandboxMode()
         let db = isSandbox ? sandboxDatabase : database
         var remaining = (try? db.missedPurchaseDao.count(for: planId)) ?? 0
-        while remaining > 0 {
+        var bought = 0
+        while remaining > 0 && bought < limit {
             guard canContinue(isSandbox: isSandbox),
                   let plan = try? db.planDao.getById(planId), plan.isEnabled else { return false }
             guard await executePlan(plan, in: db, isSandbox: isSandbox, forceRun: true, catchUp: true) else { return false }
             let left = (try? db.missedPurchaseDao.count(for: planId)) ?? 0
             // Stop when the purchase did not consume a missed slot (target reached, failure).
             guard left < remaining else { return true }
+            let latest = (try? db.transactionDao.getByPlanId(planId, limit: 1))?.first
+            if latest?.status == .failed {
+                try? db.missedPurchaseDao.giveBack(planId: planId)
+                return false
+            }
             remaining = left
+            bought += 1
         }
         return true
     }

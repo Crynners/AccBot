@@ -74,6 +74,22 @@ final class ReliablePurchasesTests: XCTestCase {
                                                     for: plan, nextExecution: next, missedDelta: -1), .blocked)
     }
 
+    func testFailedCatchUpPurchaseStaysMissed() throws {
+        let db = try DcaDatabase(path: databasePath())
+        let planId = try db.planDao.insert(DcaPlan(exchange: .coinmate, crypto: "BTC", fiat: "CZK",
+                                                   amount: 500, frequency: .daily, nextExecutionAt: start))
+        var plan = try XCTUnwrap(db.planDao.getById(planId))
+        _ = try db.planDao.beginPurchase(filled(plan, at: start), for: plan,
+                                         nextExecution: start.addingTimeInterval(day), missedDelta: 1)
+        plan = try XCTUnwrap(db.planDao.getById(planId))
+        _ = try db.planDao.beginPurchase(filled(plan, at: start.addingTimeInterval(60)), for: plan,
+                                         nextExecution: start.addingTimeInterval(day), missedDelta: -1)
+        XCTAssertEqual(try db.missedPurchaseDao.count(for: planId), 0)
+
+        try db.missedPurchaseDao.giveBack(planId: planId)
+        XCTAssertEqual(try db.missedPurchaseDao.count(for: planId), 1)
+    }
+
     func testDeletingAPlanRemovesItsMissedPurchases() throws {
         let db = try DcaDatabase(path: databasePath())
         let planId = try db.planDao.insert(DcaPlan(exchange: .coinmate, crypto: "BTC", fiat: "CZK",
