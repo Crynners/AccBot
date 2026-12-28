@@ -130,7 +130,6 @@ KEY FEATURES
 - Portfolio Analytics: Track your holdings, ROI, and performance with interactive
   charts
 - Transaction History: Full history with filtering, sorting, and CSV export
-- Auto-Withdrawal: Automatically send purchased crypto to your own wallet
 - QR Code Setup: Scan API keys and wallet addresses with your camera
 - Sandbox Mode: Test your strategies risk-free with testnet exchanges
 
@@ -181,7 +180,6 @@ HLAVNÍ FUNKCE
   Coinbase
 - Analýza portfolia: Sledujte své držby, ROI a výkonnost s interaktivními grafy
 - Historie transakcí: Kompletní historie s filtrováním, řazením a CSV exportem
-- Automatický výběr: Automaticky odesílejte nakoupené krypto do vlastní peněženky
 - Nastavení přes QR kód: Skenujte API klíče a adresy peněženek fotoaparátem
 - Sandbox režim: Testujte strategie bez rizika s testovacími burzami
 
