@@ -238,6 +238,8 @@ class SharedPlanStore internal constructor(
         fun get(shareId: String): ExchangeCredentials?
         fun put(shareId: String, credentials: ExchangeCredentials)
         fun remove(shareId: String)
+
+        /** Removes the keys of all shares. */
         fun clear()
     }
 
