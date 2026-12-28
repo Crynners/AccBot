@@ -88,7 +88,7 @@ fun FirstPlanScreen(
             Spacer(modifier = Modifier.height(32.dp))
 
             if (uiState.credentialForm.selectedExchange != null) {
-                // Plan form (crypto, fiat, amount, frequency, strategy, withdrawal, target)
+                // Plan form (crypto, fiat, amount, frequency, strategy, target)
                 PlanFormContent(
                     state = uiState.planForm,
                     availableCryptos = uiState.credentialForm.selectedExchange!!.supportedCryptos,
@@ -100,8 +100,6 @@ fun FirstPlanScreen(
                     onFrequencySelected = viewModel.planForm::selectFrequency,
                     onCronExpressionChanged = viewModel.planForm::setCronExpression,
                     onStrategySelected = viewModel.planForm::selectStrategy,
-                    onWithdrawalEnabledChanged = viewModel.planForm::setWithdrawalEnabled,
-                    onWithdrawalAddressChanged = viewModel.planForm::setWithdrawalAddress,
                     onTargetAmountChanged = viewModel.planForm::setTargetAmount,
                     exchange = uiState.credentialForm.selectedExchange,
                     errorMessage = uiState.error

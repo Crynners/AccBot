@@ -31,7 +31,8 @@ class FakeExchangeApi(
     var balance: BigDecimal? = BigDecimal("1000"),
     var price: BigDecimal? = BigDecimal("1500000"),
     /** Null = the exchange cannot report key permissions (the [ExchangeApi] default). */
-    var keyPermissions: ApiKeyPermissions? = null
+    var keyPermissions: ApiKeyPermissions? = null,
+    var credentialsValid: Boolean = true
 ) : ExchangeApi {
 
     /** Number of times [marketBuy] was invoked - lets tests assert "no duplicate order". */
@@ -82,7 +83,7 @@ class FakeExchangeApi(
     override suspend fun withdraw(crypto: String, amount: BigDecimal, address: String): Result<String> =
         Result.success("fake-withdrawal")
     override suspend fun getWithdrawalFee(crypto: String): BigDecimal? = BigDecimal.ZERO
-    override suspend fun validateCredentials(): Boolean = true
+    override suspend fun validateCredentials(): Boolean = credentialsValid
     override suspend fun getKeyPermissions(): ApiKeyPermissions? = keyPermissions
     override suspend fun getOrderStatus(orderId: String, crypto: String, fiat: String): OrderStatusResult? {
         orderStatusCallCount++

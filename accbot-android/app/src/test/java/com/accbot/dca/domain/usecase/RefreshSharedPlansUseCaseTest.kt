@@ -68,11 +68,13 @@ class RefreshSharedPlansUseCaseTest {
         override fun get(shareId: String) = keys[shareId]
         override fun put(shareId: String, credentials: ExchangeCredentials) { keys[shareId] = credentials }
         override fun remove(shareId: String) { keys.remove(shareId) }
+        override fun clear() = keys.clear()
     }
 
     private val store by lazy {
         SharedPlanStore(tmp.newFolder("shared"), object : SharedPlanStore.ShareIdRegistry {
             override fun shareIdFor(planId: Long, isSandbox: Boolean) = shareId
+            override fun clear() = Unit
         }, FakeVault())
     }
 

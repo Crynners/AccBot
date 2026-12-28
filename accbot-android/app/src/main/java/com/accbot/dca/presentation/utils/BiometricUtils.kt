@@ -1,5 +1,9 @@
 package com.accbot.dca.presentation.utils
 
+import android.app.KeyguardManager
+import android.content.Context
+import android.content.ContextWrapper
+import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -46,4 +50,51 @@ fun showBiometricPrompt(
         .build()
 
     biometricPrompt.authenticate(promptInfo)
+}
+
+/**
+ * Asks for a fingerprint, face or the device PIN before API keys leave the app, whether or
+ * not the app lock is on, so a briefly borrowed unlocked phone is not enough to export them.
+ *
+ * A phone without any screen lock has nothing to verify against, so [onConfirmed] runs
+ * right away there. Cancelling does nothing; other errors are shown to the user.
+ */
+fun confirmDeviceOwner(context: Context, title: String, subtitle: String, onConfirmed: () -> Unit) {
+    val keyguard = context.getSystemService(KeyguardManager::class.java)
+    if (!keyguard.isDeviceSecure) {
+        onConfirmed()
+        return
+    }
+    val activity = context.findFragmentActivity() ?: return
+    val prompt = BiometricPrompt(
+        activity,
+        ContextCompat.getMainExecutor(activity),
+        object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onConfirmed()
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                val cancelled = errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
+                    errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
+                    errorCode == BiometricPrompt.ERROR_CANCELED
+                if (!cancelled) Toast.makeText(activity, errString, Toast.LENGTH_LONG).show()
+            }
+        }
+    )
+    prompt.authenticate(
+        BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setSubtitle(subtitle)
+            // The only combination with a PIN fallback that every supported Android version accepts.
+            .setAllowedAuthenticators(
+                BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                    BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            )
+            .build()
+    )
+}
+
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
 }

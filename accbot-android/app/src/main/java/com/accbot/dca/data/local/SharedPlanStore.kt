@@ -166,6 +166,17 @@ class SharedPlanStore internal constructor(
         }
     }
 
+    /** Removes every received share with its key and the share IDs of the user's own plans. */
+    suspend fun deleteAll() = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            keys.clear()
+            shareIds.clear()
+            directory.deleteRecursively()
+            loadLocked()
+        }
+        Unit
+    }
+
     /**
      * Writes [plan] atomically. The text is decoded back first, so a plan that would not load
      * (and silently disappear) is never stored: the previous file stays and this throws.
@@ -217,6 +228,7 @@ class SharedPlanStore internal constructor(
 
     interface ShareIdRegistry {
         fun shareIdFor(planId: Long, isSandbox: Boolean): String
+        fun clear()
     }
 
     /** Encrypted storage for read-only keys of live-update shares, separate from own connections. */
@@ -224,6 +236,7 @@ class SharedPlanStore internal constructor(
         fun get(shareId: String): ExchangeCredentials?
         fun put(shareId: String, credentials: ExchangeCredentials)
         fun remove(shareId: String)
+        fun clear()
     }
 
     private class EncryptedKeyVault(private val context: Context) : KeyVault {
@@ -252,6 +265,10 @@ class SharedPlanStore internal constructor(
         override fun remove(shareId: String) {
             prefs.edit().remove(shareId).commit()
         }
+
+        override fun clear() {
+            check(prefs.edit().clear().commit()) { "Could not delete shared keys" }
+        }
     }
 
     private class PreferencesShareIdRegistry(context: Context) : ShareIdRegistry {
@@ -264,6 +281,11 @@ class SharedPlanStore internal constructor(
             val created = UUID.randomUUID().toString()
             prefs.edit().putString(key, created).apply()
             return created
+        }
+
+        @Synchronized
+        override fun clear() {
+            prefs.edit().clear().commit()
         }
     }
 

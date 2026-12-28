@@ -17,8 +17,11 @@ import org.junit.Test
  * Run ONCE before ForegroundServiceDemoTest:
  * ```
  * ./gradlew connectedAndroidTest \
- *   -Pandroid.testInstrumentationRunnerArguments.class=com.accbot.dca.recording.EmulatorSetupTest
+ *   -Pandroid.testInstrumentationRunnerArguments.class=com.accbot.dca.recording.EmulatorSetupTest \
+ *   -Pandroid.testInstrumentationRunnerArguments.binanceTestnetApiKey=... \
+ *   -Pandroid.testInstrumentationRunnerArguments.binanceTestnetApiSecret=...
  * ```
+ * Create your own key at https://testnet.binance.vision and never commit it.
  *
  * After running, force-stop the app so it restarts with sandbox mode active:
  * ```
@@ -26,6 +29,11 @@ import org.junit.Test
  * ```
  */
 class EmulatorSetupTest {
+
+    private fun requiredArgument(name: String): String =
+        requireNotNull(InstrumentationRegistry.getArguments().getString(name)) {
+            "Pass -Pandroid.testInstrumentationRunnerArguments.$name=..."
+        }
 
     @Test
     fun setupEmulatorForDemo() {
@@ -53,8 +61,8 @@ class EmulatorSetupTest {
         val credentialsStore = CredentialsStore(context, sandboxDb.exchangeConnectionDao())
         val credentials = ExchangeCredentials(
             exchange = Exchange.BINANCE,
-            apiKey = "EHF3PoIyxgXkJa1iUy7OsGPqtu7eSi6dis9O9QOBZL9SUXp16ThTyPHcIGc5ZidW",
-            apiSecret = "pg6Xj5bBJUer1OnFsy6kanNK9YW6A5Xk6hsjp5AEMxEgum0Yqf7vbkpDg0MbZNHo"
+            apiKey = requiredArgument("binanceTestnetApiKey"),
+            apiSecret = requiredArgument("binanceTestnetApiSecret")
         )
 
         kotlinx.coroutines.runBlocking {

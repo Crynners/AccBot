@@ -168,7 +168,7 @@ fun EditPlanScreen(
                         }
                     }
 
-                    // Plan form (amount, frequency, strategy, withdrawal, target)
+                    // Plan form (amount, frequency, strategy, target)
                     item {
                         PlanFormContent(
                             state = uiState.planForm,
@@ -183,8 +183,6 @@ fun EditPlanScreen(
                             onFrequencySelected = viewModel.planForm::selectFrequency,
                             onCronExpressionChanged = viewModel.planForm::setCronExpression,
                             onStrategySelected = viewModel.planForm::selectStrategy,
-                            onWithdrawalEnabledChanged = viewModel.planForm::setWithdrawalEnabled,
-                            onWithdrawalAddressChanged = viewModel.planForm::setWithdrawalAddress,
                             onTargetAmountChanged = viewModel.planForm::setTargetAmount,
                             exchange = uiState.exchange,
                             errorMessage = if (uiState.isSaving) uiState.error else null,

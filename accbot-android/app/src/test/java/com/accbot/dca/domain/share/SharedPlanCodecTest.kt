@@ -173,6 +173,7 @@ class SharedPlanCodecTest {
         val vault = FakeVault()
         val store = SharedPlanStore(tmp.newFolder("shared"), object : SharedPlanStore.ShareIdRegistry {
             override fun shareIdFor(planId: Long, isSandbox: Boolean) = shareId
+            override fun clear() = Unit
         }, vault)
         fun snapshotAt(seconds: Long) = SharedPlanCodec.decode(
             SharedPlanCodec.encode(
@@ -419,6 +420,7 @@ class SharedPlanCodecTest {
         val prefs = UserPreferences(appContext)
         val store = SharedPlanStore(tmp.newFolder("own"), object : SharedPlanStore.ShareIdRegistry {
             override fun shareIdFor(planId: Long, isSandbox: Boolean) = shareId
+            override fun clear() = Unit
         }, FakeVault())
         return CreatePlanShareUseCase(
             db, store, prefs, BackupCryptoUseCase(Bip39WordList(appContext)),
@@ -493,6 +495,7 @@ class SharedPlanCodecTest {
         override fun get(shareId: String) = keys[shareId]
         override fun put(shareId: String, credentials: ExchangeCredentials) { keys[shareId] = credentials }
         override fun remove(shareId: String) { keys.remove(shareId) }
+        override fun clear() = keys.clear()
     }
 
     /** Test stand-in for BackupCryptoUseCase (which needs android.util.Base64). */

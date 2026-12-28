@@ -148,13 +148,24 @@ class AddPlanViewModel @Inject constructor(
                         apiSecret = cred.apiSecret,
                         passphrase = cred.passphrase.takeIf { it.isNotBlank() },
                         clientId = cred.clientId.takeIf { it.isNotBlank() },
-                        connectionName = cred.connectionName.trim().takeIf { it.isNotEmpty() }
+                        connectionName = cred.connectionName.trim().takeIf { it.isNotEmpty() },
+                        allowWithdrawals = cred.withdrawalsWarned
                     )
 
                     when (result) {
                         is CredentialValidationResult.Error -> {
                             _localState.update {
                                 it.copy(isLoading = false, errorMessage = result.message)
+                            }
+                            return@launch
+                        }
+                        is CredentialValidationResult.WithdrawalsAllowed -> {
+                            credentialForm.notifyWithdrawalsAllowed()
+                            _localState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    errorMessage = context.getString(R.string.credentials_withdrawals_allowed)
+                                )
                             }
                             return@launch
                         }
@@ -217,8 +228,6 @@ class AddPlanViewModel @Inject constructor(
                     frequency = form.selectedFrequency,
                     cronExpression = if (form.selectedFrequency == DcaFrequency.CUSTOM) form.cronExpression else null,
                     strategy = form.selectedStrategy,
-                    withdrawalEnabled = form.withdrawalEnabled,
-                    withdrawalAddress = if (form.withdrawalEnabled) form.withdrawalAddress.trim() else null,
                     targetAmount = form.targetAmount.toBigDecimalOrNull(),
                     name = form.name.trim(),
                     allowSells = allowSells,

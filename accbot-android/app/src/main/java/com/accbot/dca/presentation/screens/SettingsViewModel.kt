@@ -7,18 +7,15 @@ import android.content.Context
 import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.accbot.dca.data.local.AppDataEraser
 import com.accbot.dca.data.local.CredentialsStore
-import com.accbot.dca.data.local.DailyPriceDao
 import com.accbot.dca.data.local.DcaPlanDao
-import com.accbot.dca.data.local.ExchangeBalanceDao
 import com.accbot.dca.data.local.ExchangeConnectionDao
-import com.accbot.dca.data.local.MonthlySummaryDao
 import com.accbot.dca.data.local.NotificationDao
 import com.accbot.dca.data.local.OnboardingPreferences
 import com.accbot.dca.data.local.TransactionDao
 import com.accbot.dca.data.local.AppTheme
 import com.accbot.dca.data.local.UserPreferences
-import com.accbot.dca.data.local.WithdrawalDao
 import com.accbot.dca.data.local.WithdrawalThresholdDao
 import com.accbot.dca.data.local.WithdrawalThresholdEntity
 import com.accbot.dca.data.local.toDomain
@@ -81,13 +78,10 @@ class SettingsViewModel @Inject constructor(
     private val dcaPlanDao: DcaPlanDao,
     private val transactionDao: TransactionDao,
     private val notificationDao: NotificationDao,
-    private val exchangeBalanceDao: ExchangeBalanceDao,
-    private val monthlySummaryDao: MonthlySummaryDao,
-    private val dailyPriceDao: DailyPriceDao,
-    private val withdrawalDao: WithdrawalDao,
     private val withdrawalThresholdDao: WithdrawalThresholdDao,
     private val exchangeConnectionDao: ExchangeConnectionDao,
-    private val sellPollingScheduler: SellPollingScheduler
+    private val sellPollingScheduler: SellPollingScheduler,
+    private val appDataEraser: AppDataEraser
 ) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -381,26 +375,14 @@ class SettingsViewModel @Inject constructor(
                 DcaWorker.cancel(application)
                 kotlinx.coroutines.delay(200) // service intent propagation
 
-                // Clear all credentials for both environments
-                credentialsStore.clearAllCredentialsBothEnvironments()
-
                 // Reset onboarding state
                 onboardingPreferences.resetOnboarding()
 
                 // Reset sandbox mode to default (off)
                 userPreferences.setSandboxMode(false)
 
-                // Clear all database tables using suspend DAO methods
-                // (Room runs these on its IO executor, unlike clearAllTables()
-                // which is a blocking call that can fail on the main thread)
-                dcaPlanDao.deleteAllPlans()
-                transactionDao.deleteAllTransactions()
-                notificationDao.deleteAllNotifications()
-                exchangeBalanceDao.deleteAllBalances()
-                monthlySummaryDao.deleteAllSummaries()
-                dailyPriceDao.deleteAllPrices()
-                withdrawalDao.deleteAllWithdrawals()
-                withdrawalThresholdDao.deleteAll()
+                // Keys, shared plans, both databases and exports (runs on the IO dispatcher)
+                appDataEraser.eraseAll()
 
                 // Restart app to apply clean state
                 restartApp(application)

@@ -5,7 +5,9 @@ import com.accbot.dca.data.local.UserPreferences
 import com.accbot.dca.data.repository.ExchangeConnectionRepository
 import com.accbot.dca.domain.model.Exchange
 import com.accbot.dca.domain.model.ExchangeCredentials
+import com.accbot.dca.exchange.ExchangeApi
 import com.accbot.dca.exchange.ExchangeApiFactory
+import kotlinx.coroutines.CancellationException
 import java.net.UnknownHostException
 import javax.inject.Inject
 
@@ -17,6 +19,11 @@ sealed class CredentialValidationResult {
     data class Success(val connectionId: Long) : CredentialValidationResult()
     data class Error(val message: String) : CredentialValidationResult()
     data object NetworkError : CredentialValidationResult()
+    /**
+     * The key works but the exchange reports that it may move funds out. Nothing was saved;
+     * call again with `allowWithdrawals = true` once the user accepted the risk.
+     */
+    data object WithdrawalsAllowed : CredentialValidationResult()
 }
 
 /**
@@ -33,12 +40,19 @@ sealed class CredentialValidationResult {
  * on the same exchange. Until then, callers omit the name and the use case uses or
  * creates the default (empty-named) connection per exchange.
  */
-class ValidateAndSaveCredentialsUseCase @Inject constructor(
-    private val exchangeApiFactory: ExchangeApiFactory,
+class ValidateAndSaveCredentialsUseCase internal constructor(
+    private val createApi: (ExchangeCredentials) -> ExchangeApi,
     private val credentialsStore: CredentialsStore,
     private val connectionRepository: ExchangeConnectionRepository,
     private val userPreferences: UserPreferences
 ) {
+    @Inject constructor(
+        exchangeApiFactory: ExchangeApiFactory,
+        credentialsStore: CredentialsStore,
+        connectionRepository: ExchangeConnectionRepository,
+        userPreferences: UserPreferences
+    ) : this({ exchangeApiFactory.create(it) }, credentialsStore, connectionRepository, userPreferences)
+
     /**
      * Validate credentials with the exchange and save if valid.
      *
@@ -53,6 +67,7 @@ class ValidateAndSaveCredentialsUseCase @Inject constructor(
      * @param existingConnectionId If non-null, save credentials against this existing
      *  connection (for "edit credentials" flows). When null, a new connection may be
      *  created.
+     * @param allowWithdrawals Save the key even when the exchange reports it can withdraw.
      */
     suspend fun execute(
         exchange: Exchange,
@@ -61,7 +76,8 @@ class ValidateAndSaveCredentialsUseCase @Inject constructor(
         passphrase: String? = null,
         clientId: String? = null,
         connectionName: String? = null,
-        existingConnectionId: Long? = null
+        existingConnectionId: Long? = null,
+        allowWithdrawals: Boolean = false
     ): CredentialValidationResult {
         // Validate required fields
         if (apiKey.isBlank() || apiSecret.isBlank()) {
@@ -89,10 +105,13 @@ class ValidateAndSaveCredentialsUseCase @Inject constructor(
         return try {
             val isSandbox = userPreferences.isSandboxMode()
 
-            val api = exchangeApiFactory.create(credentials)
+            val api = createApi(credentials)
             val isValid = api.validateCredentials()
 
-            if (isValid) {
+            if (isValid && !allowWithdrawals && !isSandbox && canWithdraw(api)) {
+                if (createdHere) connectionRepository.delete(connectionId, deletePlans = false)
+                CredentialValidationResult.WithdrawalsAllowed
+            } else if (isValid) {
                 credentialsStore.saveCredentials(connectionId, credentials, isSandbox)
                 CredentialValidationResult.Success(connectionId)
             } else {
@@ -116,6 +135,18 @@ class ValidateAndSaveCredentialsUseCase @Inject constructor(
             } else ""
             CredentialValidationResult.Error("${e.message ?: "Failed to validate credentials"}$hint")
         }
+    }
+
+    /**
+     * False when the exchange cannot report key permissions or the query failed: the key was
+     * already accepted, so a missing answer must not block saving it.
+     */
+    private suspend fun canWithdraw(api: ExchangeApi): Boolean = try {
+        api.getKeyPermissions()?.canWithdraw == true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        false
     }
 
     /**

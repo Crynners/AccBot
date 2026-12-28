@@ -84,7 +84,7 @@ class ExchangeDetailViewModel @Inject constructor(
             viewModelScope.launch {
                 val connection = connectionRepository.getById(connectionId) ?: return@launch
                 _localState.update { it.copy(connection = connection, exchange = connection.exchange) }
-                credentialForm.initWithExchange(connection.exchange)
+                credentialForm.initForConnection(connection)
 
                 // Load plans for this connection (was: per exchange - now per connection envelope)
                 var autoImportTriggered = false
@@ -117,7 +117,12 @@ class ExchangeDetailViewModel @Inject constructor(
     }
 
     fun saveCredentials(onSuccess: () -> Unit) {
-        credentialForm.validateAndSaveCredentials(onSuccess)
+        val connection = _localState.value.connection ?: return
+        credentialForm.validateAndSaveCredentials {
+            // Clear the saved secret from the form again.
+            credentialForm.initForConnection(connection)
+            onSuccess()
+        }
     }
 
     fun showImportDialog() {
@@ -151,7 +156,8 @@ class ExchangeDetailViewModel @Inject constructor(
     /** Each plan resolves [range] on its own, so "since last purchase" uses that plan's purchase. */
     fun importViaApi(range: ImportRange = ImportRange.AllHistory) {
         val state = _localState.value
-        val exchange = state.exchange ?: return
+        val connection = state.connection ?: return
+        val exchange = connection.exchange
         if (state.isApiImporting) return
         if (state.plans.isEmpty()) return
 
@@ -160,8 +166,7 @@ class ExchangeDetailViewModel @Inject constructor(
 
             try {
                 val isSandbox = userPreferences.isSandboxMode()
-                @Suppress("DEPRECATION")
-                val credentials = credentialsStore.getCredentials(exchange, isSandbox)
+                val credentials = credentialsStore.getCredentials(connection.id, isSandbox)
                 if (credentials == null) {
                     _localState.update { it.copy(
                         isApiImporting = false,

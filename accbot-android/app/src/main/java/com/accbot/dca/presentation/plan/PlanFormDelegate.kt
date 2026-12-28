@@ -8,7 +8,6 @@ import com.accbot.dca.domain.model.PlanType
 import com.accbot.dca.presentation.components.ManualEntryFormState
 import com.accbot.dca.domain.usecase.CalculateMonthlyCostUseCase
 import com.accbot.dca.domain.util.CronUtils
-import com.accbot.dca.domain.util.CryptoAddressValidator
 import com.accbot.dca.exchange.MinOrderSizeRepository
 import com.accbot.dca.presentation.model.MonthlyCostEstimate
 import kotlinx.coroutines.CoroutineScope
@@ -32,9 +31,6 @@ data class PlanFormState(
     val cronDescription: String? = null,
     val cronError: String? = null,
     val selectedStrategy: DcaStrategy = DcaStrategy.Classic,
-    val withdrawalEnabled: Boolean = false,
-    val withdrawalAddress: String = "",
-    val addressError: String? = null,
     val targetAmount: String = "",
     val minOrderSize: BigDecimal? = null,
     val monthlyCostEstimate: MonthlyCostEstimate? = null,
@@ -53,9 +49,6 @@ data class PlanFormState(
             return amt < min
         }
 
-    val isAddressValid: Boolean
-        get() = !withdrawalEnabled || CryptoAddressValidator.isValid(selectedCrypto, withdrawalAddress)
-
     val isFormValid: Boolean
         get() {
             if (planType == PlanType.SELL_ONLY) {
@@ -67,7 +60,6 @@ data class PlanFormState(
             val amountValue = amount.toBigDecimalOrNull() ?: return false
             if (amountValue <= BigDecimal.ZERO) return false
             if (amountBelowMinimum) return false
-            if (withdrawalEnabled && !isAddressValid) return false
             if (selectedFrequency == DcaFrequency.CUSTOM && !CronUtils.isValidCron(cronExpression)) return false
             if (allowSells && targetProfitAmountError != null) return false
             return true
@@ -157,20 +149,6 @@ class PlanFormDelegate(
         updateMonthlyCostEstimate()
     }
 
-    fun setWithdrawalEnabled(enabled: Boolean) {
-        _state.update { it.copy(withdrawalEnabled = enabled) }
-    }
-
-    fun setWithdrawalAddress(address: String) {
-        val crypto = _state.value.selectedCrypto
-        val addressError = if (address.isNotBlank() && !CryptoAddressValidator.isValid(crypto, address)) {
-            "Invalid $crypto address format"
-        } else {
-            null
-        }
-        _state.update { it.copy(withdrawalAddress = address, addressError = addressError) }
-    }
-
     fun setPlanType(type: PlanType) {
         _state.update { it.copy(planType = type) }
     }
@@ -237,8 +215,6 @@ class PlanFormDelegate(
         frequency: DcaFrequency,
         cronExpression: String,
         strategy: DcaStrategy,
-        withdrawalEnabled: Boolean,
-        withdrawalAddress: String,
         targetAmount: String,
         allowSells: Boolean = false,
         targetProfitAmount: String = "",
@@ -256,8 +232,6 @@ class PlanFormDelegate(
                 cronDescription = cronDesc,
                 cronError = null,
                 selectedStrategy = strategy,
-                withdrawalEnabled = withdrawalEnabled,
-                withdrawalAddress = withdrawalAddress,
                 targetAmount = targetAmount,
                 allowSells = allowSells,
                 targetProfitAmount = targetProfitAmount,

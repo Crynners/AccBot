@@ -281,7 +281,7 @@ fun AccBotApp(
         onSensitiveRouteChanged(
             currentRoute == Screen.BackupExport.route || currentRoute == Screen.BackupImport.route ||
                 currentRoute == Screen.ExchangeSetup.route || currentRoute == Screen.AddExchange.route ||
-                currentRoute == Screen.ExchangeDetail.route
+                currentRoute == Screen.ExchangeDetail.route || currentRoute == Screen.AddPlan.route
         )
     }
 
