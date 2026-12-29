@@ -35,6 +35,8 @@ class MarketDataService @Inject constructor(
     private val cryptoDataCache = ConcurrentHashMap<String, CryptoDataCache>()
     private val fetchMutexes = ConcurrentHashMap<String, Mutex>()
     private var fearGreedCache: Pair<FearGreedData, Long>? = null
+    private val historicalPriceClient = HistoricalPriceClient(okHttpClient, gson)
+
     companion object {
         private const val TAG = "MarketDataService"
         private const val PRICE_CACHE_TTL_MS = 60 * 60 * 1000L // 1 hour
@@ -44,9 +46,6 @@ class MarketDataService @Inject constructor(
 
         // CoinGecko API (free, no auth required)
         private const val COINGECKO_BASE_URL = "https://api.coingecko.com/api/v3"
-
-        // CryptoCompare API (free, no auth required, full historical data)
-        private const val CRYPTOCOMPARE_BASE_URL = "https://min-api.cryptocompare.com/data/v2"
 
         // Alternative.me Fear & Greed API (free, no auth required)
         private const val FEAR_GREED_URL = "https://api.alternative.me/fng/"
@@ -236,10 +235,11 @@ class MarketDataService @Inject constructor(
     }
 
     /**
-     * Get daily price history for a date range using CryptoCompare histoday endpoint.
-     * Free tier supports full historical data (up to 2000 data points per call).
-     * Used for historical backfill – fetches data ending at [toDate] going back [limit] days.
-     * Returns list of (LocalDate, BigDecimal) pairs ordered by date ascending.
+     * Get daily price history for [limit] days ending at [toDate], also from before the last
+     * 365 days that [getDailyPriceHistory] covers. Used for historical backfill.
+     * Returns list of (LocalDate, BigDecimal) pairs ordered by date ascending, null on failure.
+     *
+     * @param limit at most [HistoricalPriceClient.MAX_DAYS]
      */
     suspend fun getDailyPriceHistoryRange(
         crypto: String,
@@ -247,44 +247,16 @@ class MarketDataService @Inject constructor(
         toDate: LocalDate,
         limit: Int
     ): List<Pair<LocalDate, BigDecimal>>? = withContext(Dispatchers.IO) {
-        val fsym = crypto.uppercase()
-        val tsym = if (fiat.uppercase() in listOf("USDT", "USDC")) "USD" else fiat.uppercase()
+        val cryptoId = CRYPTO_IDS[crypto.uppercase()] ?: run {
+            Log.w(TAG, "Unknown crypto for history: $crypto")
+            return@withContext null
+        }
+        val currency = (FIAT_IDS[fiat.uppercase()] ?: "usd").uppercase()
 
         try {
-            val toUnix = toDate.plusDays(1).atStartOfDay(ZoneOffset.UTC).toEpochSecond()
-
-            val url = "$CRYPTOCOMPARE_BASE_URL/histoday?fsym=$fsym&tsym=$tsym&limit=$limit&toTs=$toUnix"
-
-            val request = Request.Builder()
-                .url(url)
-                .header("Accept", "application/json")
-                .build()
-
-            okHttpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    Log.e(TAG, "CryptoCompare histoday error: ${response.code}")
-                    return@withContext null
-                }
-
-                val body = response.body?.string() ?: return@withContext null
-                val ccResponse = gson.fromJson(body, CryptoCompareHistodayResponse::class.java)
-
-                if (ccResponse.response != "Success") {
-                    Log.e(TAG, "CryptoCompare error: ${ccResponse.message}")
-                    return@withContext null
-                }
-
-                ccResponse.data?.data?.mapNotNull { point ->
-                    val close = point.close ?: return@mapNotNull null
-                    if (close <= 0.0) return@mapNotNull null
-                    val date = Instant.ofEpochSecond(point.time)
-                        .atZone(ZoneOffset.UTC)
-                        .toLocalDate()
-                    date to BigDecimal(close.toString())
-                }
-            }
+            historicalPriceClient.getDailyPrices(cryptoId, currency, toDate, limit)
         } catch (e: Exception) {
-            Log.e(TAG, "Error fetching CryptoCompare history for $crypto/$fiat (to=$toDate, limit=$limit)", e)
+            Log.e(TAG, "Error fetching older prices for $crypto/$fiat (to=$toDate, limit=$limit)", e)
             null
         }
     }
@@ -411,26 +383,4 @@ data class FearGreedItem(
 data class MarketChartResponse(
     @SerializedName("prices")
     val prices: List<List<Double>>?
-)
-
-// CryptoCompare histoday response
-data class CryptoCompareHistodayResponse(
-    @SerializedName("Response")
-    val response: String?,
-    @SerializedName("Message")
-    val message: String?,
-    @SerializedName("Data")
-    val data: CryptoCompareHistodayData?
-)
-
-data class CryptoCompareHistodayData(
-    @SerializedName("Data")
-    val data: List<CryptoCompareHistodayPoint>?
-)
-
-data class CryptoCompareHistodayPoint(
-    @SerializedName("time")
-    val time: Long,
-    @SerializedName("close")
-    val close: Double?
 )

@@ -4,6 +4,7 @@ import android.util.Log
 import com.accbot.dca.data.local.DailyPriceDao
 import com.accbot.dca.data.local.DailyPriceEntity
 import com.accbot.dca.data.local.TransactionDao
+import com.accbot.dca.data.remote.HistoricalPriceClient
 import com.accbot.dca.data.remote.MarketDataService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -17,7 +18,7 @@ data class ExtraPricePair(val crypto: String, val fiat: String, val since: Local
 /**
  * Orchestrates two-phase daily price sync:
  * 1. Forward sync (every sync): CoinGecko – fills the small gap between latest cached date and today
- * 2. Historical backfill (one-time per pair): CryptoCompare – fetches older data in ≤2000-day chunks backwards
+ * 2. Historical backfill (one-time per pair): DefiLlama – fetches older data in ≤500-day chunks backwards
  *
  * Historical prices are immutable – once fetched, they never need re-fetching.
  * After the one-time backfill, subsequent syncs only run phase 1 (0-2 API calls total).
@@ -30,7 +31,7 @@ class SyncDailyPricesUseCase @Inject constructor(
     companion object {
         private const val TAG = "SyncDailyPrices"
         private const val RATE_LIMIT_DELAY_MS = 1500L
-        private const val BACKFILL_CHUNK_DAYS = 2000 // CryptoCompare max per call
+        private const val BACKFILL_CHUNK_DAYS = HistoricalPriceClient.MAX_DAYS
 
         /**
          * Own held pairs first, then extra pairs the user does not hold. Each pair carries the
@@ -118,7 +119,7 @@ class SyncDailyPricesUseCase @Inject constructor(
                     ))
                 }
 
-                // ── Phase 2: Historical backfill (CryptoCompare, one-time, backwards in chunks) ──
+                // ── Phase 2: Historical backfill (DefiLlama, one-time, backwards in chunks) ──
                 val earliestCachedDay = dailyPriceDao.getEarliestDay(crypto, fiat)
                 if (earliestCachedDay != null && earliestCachedDay > desiredStartDate.toEpochDay() + 1) {
                     Log.d(TAG, "[$crypto/$fiat] Backfill: earliest cached=${LocalDate.ofEpochDay(earliestCachedDay)}, desired=$desiredStartDate")
