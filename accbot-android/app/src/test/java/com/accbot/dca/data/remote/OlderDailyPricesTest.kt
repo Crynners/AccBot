@@ -24,7 +24,7 @@ internal class OlderDailyPricesTest {
 
     @Test
     fun `prices are converted with the rate of the day`() {
-        val prices = load("CZK", llama(MONDAY to "1000.5", TUESDAY to "2000"), RATES)
+        val prices = load("CZK", llama(MONDAY to MONDAY_PRICE, TUESDAY to "2000"), RATES)
 
         assertEquals(listOf(day(9) to BigDecimal("25707.84750000"), day(10) to BigDecimal("51142.00000000")), prices)
         val (llama, rates) = requests
@@ -55,7 +55,7 @@ internal class OlderDailyPricesTest {
     fun `dollars and dollar stablecoins need no conversion`() {
         listOf("USD", "USDT", "USDC").forEach { fiat ->
             requests.clear()
-            assertEquals(listOf(day(9) to BigDecimal("1000.5")), load(fiat, llama(MONDAY to "1000.5")))
+            assertEquals(listOf(day(9) to BigDecimal(MONDAY_PRICE)), load(fiat, llama(MONDAY to MONDAY_PRICE)))
             assertEquals(1, requests.size)
         }
     }
@@ -68,8 +68,8 @@ internal class OlderDailyPricesTest {
 
     @Test
     fun `prices are never returned unconverted`() {
-        assertNull(load("CZK", llama(MONDAY to "1000.5"), null))
-        assertEquals(emptyList<Any>(), load("CZK", llama(MONDAY to "1000.5"), "[]"))
+        assertNull(load("CZK", llama(MONDAY to MONDAY_PRICE), null))
+        assertEquals(emptyList<Any>(), load("CZK", llama(MONDAY to MONDAY_PRICE), "[]"))
     }
 
     @Test
@@ -79,7 +79,7 @@ internal class OlderDailyPricesTest {
         assertNull(load("USD", ""))
     }
 
-    /** Loads prices with the given answers in order. Null stands for HTTP 429. */
+    // Answers the requests in the given order. Null stands for HTTP 429.
     private fun load(fiat: String, vararg answers: String?): List<Pair<LocalDate, BigDecimal>>? {
         val queue = ArrayDeque(answers.toList())
         val client = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
@@ -111,6 +111,8 @@ internal class OlderDailyPricesTest {
         const val SUNDAY = 1_483_833_600L
         const val MONDAY = 1_483_920_000L
         const val TUESDAY = 1_484_006_400L
+
+        const val MONDAY_PRICE = "1000.5"
 
         const val RATES = """[
             {"date":"2017-01-05","base":"USD","quote":"CZK","rate":25.732},
