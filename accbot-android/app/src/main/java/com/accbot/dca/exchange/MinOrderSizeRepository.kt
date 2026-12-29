@@ -156,52 +156,50 @@ class MinOrderSizeRepository @Inject constructor(
             }
         }
 
-    /**
-     * Kraken: GET /0/public/AssetPairs → ordermin (crypto) and costmin (fiat), then the
-     * last price from /0/public/Ticker. Kraken's minimum is set per coin (18 NANO, but
-     * 0.00005 BTC), so a fixed fiat amount per exchange can't catch every pair.
-     * The fixed amount stays the floor; a pair's own minimum only raises it.
-     */
+    // Kraken: GET /0/public/AssetPairs gives ordermin (crypto) and costmin (fiat), then
+    // /0/public/Ticker gives the last price. Kraken's minimum is set per coin (18 NANO, but
+    // 0.00005 BTC), so a fixed fiat amount per exchange can't catch every pair.
+    // The fixed amount stays the floor; a pair's own minimum only raises it.
     private suspend fun fetchKrakenMinOrder(crypto: String, fiat: String): BigDecimal? =
         withContext(Dispatchers.IO) {
             val baseUrl = ExchangeConfig.getBaseUrl(Exchange.KRAKEN, false)
             val pair = krakenPair(crypto, fiat)
 
-            val pairRequest = Request.Builder()
-                .url("$baseUrl/0/public/AssetPairs?pair=$pair")
-                .get()
-                .build()
-            val (orderMin, costMin) = okHttpClient.newCall(pairRequest).execute().use { response ->
-                if (!response.isSuccessful) return@withContext null
-                val result = JSONObject(response.body?.string() ?: return@withContext null)
-                    .optJSONObject("result") ?: return@withContext null
-                val key = result.keys().asSequence().firstOrNull() ?: return@withContext null
-                val info = result.getJSONObject(key)
-                val orderMin = info.optString("ordermin").toBigDecimalOrNull() ?: return@withContext null
-                orderMin to (info.optString("costmin").toBigDecimalOrNull() ?: BigDecimal.ZERO)
+            val pairInfo = fetchKrakenResult("$baseUrl/0/public/AssetPairs?pair=$pair")
+            val orderMin = pairInfo?.optString("ordermin")?.toBigDecimalOrNull()
+            val costMin = pairInfo?.optString("costmin")?.toBigDecimalOrNull() ?: BigDecimal.ZERO
+            val lastPrice = orderMin?.let {
+                fetchKrakenResult("$baseUrl/0/public/Ticker?pair=$pair")
+                    ?.optJSONArray("c")?.optString(0)?.toBigDecimalOrNull()
             }
-
-            val tickerRequest = Request.Builder()
-                .url("$baseUrl/0/public/Ticker?pair=$pair")
-                .get()
-                .build()
-            val lastPrice = okHttpClient.newCall(tickerRequest).execute().use { response ->
-                if (!response.isSuccessful) return@withContext null
-                val result = JSONObject(response.body?.string() ?: return@withContext null)
-                    .optJSONObject("result") ?: return@withContext null
-                val key = result.keys().asSequence().firstOrNull() ?: return@withContext null
-                BigDecimal(result.getJSONObject(key).getJSONArray("c").getString(0))
+            if (orderMin == null || lastPrice == null) {
+                null
+            } else {
+                val result = krakenMinOrderFiat(orderMin, costMin, lastPrice, Exchange.KRAKEN.minOrderSize[fiat])
+                Log.d(TAG, "Kraken $pair: ordermin=$orderMin, costmin=$costMin, price=$lastPrice, result=$result")
+                result
             }
-
-            val result = krakenMinOrderFiat(orderMin, costMin, lastPrice, Exchange.KRAKEN.minOrderSize[fiat])
-            Log.d(TAG, "Kraken $pair: ordermin=$orderMin, costmin=$costMin, price=$lastPrice, result=$result")
-            result
         }
+
+    // The first entry of a Kraken public response's "result" object, or null when the
+    // request fails or the body has no result.
+    private fun fetchKrakenResult(url: String): JSONObject? {
+        val request = Request.Builder().url(url).get().build()
+        return okHttpClient.newCall(request).execute().use { response ->
+            val body = response.body?.string()
+            val result = if (response.isSuccessful && body != null) {
+                JSONObject(body).optJSONObject("result")
+            } else {
+                null
+            }
+            result?.keys()?.asSequence()?.firstOrNull()?.let { result.optJSONObject(it) }
+        }
+    }
 
     companion object {
         private const val TAG = "MinOrderSizeRepo"
 
-        /** The taker fee [KrakenApi.marketBuy] sets aside when it sizes an order. */
+        // The taker fee KrakenApi.marketBuy sets aside when it sizes an order.
         private val KRAKEN_TAKER_FEE_RATE = BigDecimal("0.0026")
 
         /**

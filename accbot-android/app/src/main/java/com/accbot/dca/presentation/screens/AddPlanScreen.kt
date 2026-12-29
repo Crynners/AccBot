@@ -312,7 +312,7 @@ fun AddPlanScreen(
                 PlanFormContent(
                     state = uiState.planForm,
                     availableCryptos = cred.selectedExchange!!.supportedCryptos,
-                    availableFiats = cred.selectedExchange!!.supportedFiats,
+                    availableFiats = cred.selectedExchange!!.fiatsFor(uiState.planForm.selectedCrypto),
                     onNameChanged = viewModel.planForm::setName,
                     onCryptoSelected = viewModel.planForm::selectCrypto,
                     onFiatSelected = viewModel.planForm::selectFiat,

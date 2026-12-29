@@ -27,7 +27,7 @@ internal class KrakenNanoTest {
 
     @Test
     fun `XNO is sent to Kraken as NANO`() {
-        assertEquals("NANOEUR", krakenPair("XNO", "EUR"))
+        assertEquals(NANO_EUR, krakenPair("XNO", "EUR"))
         assertEquals("NANOUSD", krakenPair("XNO", "USD"))
         // Unchanged for the coins that were there before.
         assertEquals("XBTEUR", krakenPair("BTC", "EUR"))
@@ -41,7 +41,7 @@ internal class KrakenNanoTest {
         }
 
         assertEquals(BigDecimal("0.195000"), price)
-        assertEquals("NANOEUR", requests.single().url.queryParameter("pair"))
+        assertEquals(NANO_EUR, requests.single().url.queryParameter("pair"))
     }
 
     @Test
@@ -106,7 +106,7 @@ internal class KrakenNanoTest {
         }
 
         assertEquals(BigDecimal("18.05"), min)
-        assertEquals(listOf("NANOEUR", "NANOEUR"), requests.map { it.url.queryParameter("pair") })
+        assertEquals(listOf(NANO_EUR, NANO_EUR), requests.map { it.url.queryParameter("pair") })
         assertEquals(listOf("/0/public/AssetPairs", "/0/public/Ticker"), requests.map { it.url.encodedPath })
     }
 
@@ -142,6 +142,7 @@ internal class KrakenNanoTest {
     }
 
     private companion object {
+        const val NANO_EUR = "NANOEUR"
         const val TICKER_NANOEUR =
             """{"error":[],"result":{"NANOEUR":{"a":["0.195100","49","49.000"],"c":["0.195000","102.5"]}}}"""
         const val TICKER_NANOEUR_1 =
