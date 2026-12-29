@@ -66,7 +66,8 @@
           <ul>
             <li>{t('privacy_thirdparty_exchanges')}</li>
             <li>{t('privacy_thirdparty_coingecko')}</li>
-            <li>{t('privacy_thirdparty_cryptocompare')}</li>
+            <li>{t('privacy_thirdparty_defillama')}</li>
+            <li>{t('privacy_thirdparty_frankfurter')}</li>
             <li>{t('privacy_thirdparty_alternative')}</li>
             <li>{@html t('privacy_thirdparty_mlkit')}</li>
           </ul>

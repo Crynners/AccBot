@@ -105,7 +105,7 @@
         <div class="privacy-content">
           <h1 data-i18n="privacy_title">Privacy Policy</h1>
           <p class="updated" data-i18n="privacy_effective_date">Effective date: February 26, 2026</p>
-          <p class="updated" data-i18n="privacy_last_updated">Last updated: February 26, 2026</p>
+          <p class="updated" data-i18n="privacy_last_updated">Last updated: December 29, 2026</p>
 
           <p data-i18n="privacy_intro">AccBot ("the App") is a self-custody cryptocurrency DCA (Dollar Cost Averaging) tool developed by Crynners. This privacy policy explains how the App handles your data.</p>
 
@@ -128,7 +128,7 @@
           <h2 data-i18n="privacy_network_title">Network Communication</h2>
           <p data-i18n="privacy_network_intro">The App communicates with the following external services via HTTPS. All connections are encrypted in transit. No personal data is intentionally sent; however, your device's IP address is exposed to these services as part of normal network communication.</p>
           <p><strong data-i18n="privacy_network_exchanges">Cryptocurrency Exchanges:</strong> <span data-i18n="privacy_network_exchanges_text">The App connects directly to exchanges you configure (e.g. Coinmate, Binance, Kraken, KuCoin, Bitfinex, Huobi, Coinbase) to execute trades, retrieve balances, and fetch order data. Only your API credentials and trade parameters are sent.</span></p>
-          <p><strong data-i18n="privacy_network_market">Market Data Providers:</strong> <span data-i18n="privacy_network_market_text">The App fetches cryptocurrency prices and market data from CoinGecko (coingecko.com), CryptoCompare (cryptocompare.com), and Alternative.me (alternative.me) for the Fear & Greed Index. No personal data or API credentials are sent to these services. The App only makes standard HTTPS requests for public market data.</span></p>
+          <p><strong data-i18n="privacy_network_market">Market Data Providers:</strong> <span data-i18n="privacy_network_market_text">The App fetches cryptocurrency prices and market data from CoinGecko (coingecko.com), DefiLlama (defillama.com), and Alternative.me (alternative.me) for the Fear & Greed Index, and exchange rates from Frankfurter (frankfurter.dev). App versions up to 2.9.5 use CryptoCompare (cryptocompare.com) instead of DefiLlama and Frankfurter. No personal data or API credentials are sent to these services. The App only makes standard HTTPS requests for public market data.</span></p>
           <p><strong data-i18n="privacy_network_mlkit">Google ML Kit (on-device):</strong> <span data-i18n="privacy_network_mlkit_text">The App uses Google ML Kit for barcode scanning and text recognition. ML Kit processes data on-device, but the SDK may send diagnostic data to Google, including device information, app info, per-installation identifiers, and performance metrics. This data is not used for advertising or user profiling. This data collection is managed by Google and is described in <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google's Privacy Policy</a>.</span></p>
 
           <h2 data-i18n="privacy_security_title">Data Security</h2>
@@ -160,7 +160,8 @@
           <ul>
             <li data-i18n="privacy_thirdparty_exchanges">Cryptocurrency exchanges (Coinmate, Binance, Kraken, KuCoin, Bitfinex, Huobi, Coinbase), but only the ones you connect yourself, to place trades and read balances</li>
             <li data-i18n="privacy_thirdparty_coingecko">CoinGecko: used for cryptocurrency price data and market information</li>
-            <li data-i18n="privacy_thirdparty_cryptocompare">CryptoCompare: used for cryptocurrency price data and all-time high tracking</li>
+            <li data-i18n="privacy_thirdparty_defillama">DefiLlama: used for cryptocurrency prices older than one year (CryptoCompare in app versions up to 2.9.5)</li>
+            <li data-i18n="privacy_thirdparty_frankfurter">Frankfurter: used for European Central Bank exchange rates, which convert these older prices to your currency</li>
             <li data-i18n="privacy_thirdparty_alternative">Alternative.me: used for the Fear & Greed Index used in the Fear & Greed DCA strategy</li>
             <li data-i18n="privacy_thirdparty_mlkit">Google ML Kit: on-device barcode scanning and text recognition. ML Kit may collect diagnostic data as described in <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google's Privacy Policy</a>. This data is not used for advertising or user profiling.</li>
           </ul>
