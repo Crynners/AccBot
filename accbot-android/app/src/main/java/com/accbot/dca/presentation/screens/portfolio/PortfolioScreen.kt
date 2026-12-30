@@ -1441,6 +1441,7 @@ private val legendCryptoDisplayColors = mapOf(
     "ADA" to androidx.compose.ui.graphics.Color(0xFF0033AD),
     "SOL" to androidx.compose.ui.graphics.Color(0xFF9945FF),
     "DOT" to androidx.compose.ui.graphics.Color(0xFFE6007A),
+    "XNO" to androidx.compose.ui.graphics.Color(0xFF209CE9),
 )
 private fun legendColorFor(crypto: String): androidx.compose.ui.graphics.Color =
     legendCryptoDisplayColors[crypto] ?: androidx.compose.ui.graphics.Color(0xFF888888)

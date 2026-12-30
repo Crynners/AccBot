@@ -14,6 +14,16 @@ import java.math.RoundingMode
 import java.net.URLEncoder
 import java.time.Instant
 
+/** Map standard crypto/fiat codes to Kraken pair format */
+internal fun krakenPair(crypto: String, fiat: String): String {
+    val krakenCrypto = when (crypto) {
+        "BTC" -> "XBT"
+        "XNO" -> "NANO"
+        else -> crypto
+    }
+    return "$krakenCrypto$fiat"
+}
+
 /**
  * Kraken API implementation
  *
@@ -33,14 +43,7 @@ class KrakenApi(
 
     private val formMediaType = "application/x-www-form-urlencoded".toMediaType()
 
-    /** Map standard crypto/fiat codes to Kraken pair format */
-    private fun mapPair(crypto: String, fiat: String): String {
-        val krakenCrypto = when (crypto) {
-            "BTC" -> "XBT"
-            else -> crypto
-        }
-        return "$krakenCrypto$fiat"
-    }
+    private fun mapPair(crypto: String, fiat: String): String = krakenPair(crypto, fiat)
 
     /** Map Kraken asset codes back to standard codes */
     private fun mapAssetCode(krakenCode: String): String {
@@ -55,6 +58,7 @@ class KrakenApi(
             "XLTC" -> "LTC"
             "XXRP" -> "XRP"
             "XXLM" -> "XLM"
+            "NANO" -> "XNO"
             else -> krakenCode
         }
     }
@@ -63,6 +67,7 @@ class KrakenApi(
     private fun mapToKrakenAsset(crypto: String): String {
         return when (crypto) {
             "BTC" -> "XBT"
+            "XNO" -> "NANO"
             else -> crypto
         }
     }

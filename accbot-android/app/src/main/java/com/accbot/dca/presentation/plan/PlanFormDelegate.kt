@@ -88,8 +88,15 @@ class PlanFormDelegate(
 
     fun selectCrypto(crypto: String) {
         _state.update { it.copy(selectedCrypto = crypto) }
-        updateMonthlyCostEstimate()
-        updateMinOrderSize()
+        val fiat = _state.value.selectedFiat
+        val workingFiat = currentExchange?.fiatFor(crypto, fiat) ?: fiat
+        if (workingFiat != fiat) {
+            // The exchange has no market for this coin in the selected fiat.
+            selectFiat(workingFiat)
+        } else {
+            updateMonthlyCostEstimate()
+            updateMinOrderSize()
+        }
     }
 
     fun selectFiat(fiat: String) {

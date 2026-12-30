@@ -92,7 +92,7 @@ fun FirstPlanScreen(
                 PlanFormContent(
                     state = uiState.planForm,
                     availableCryptos = uiState.credentialForm.selectedExchange!!.supportedCryptos,
-                    availableFiats = uiState.credentialForm.selectedExchange!!.supportedFiats,
+                    availableFiats = uiState.credentialForm.selectedExchange!!.fiatsFor(uiState.planForm.selectedCrypto),
                     onNameChanged = viewModel.planForm::setName,
                     onCryptoSelected = viewModel.planForm::selectCrypto,
                     onFiatSelected = viewModel.planForm::selectFiat,

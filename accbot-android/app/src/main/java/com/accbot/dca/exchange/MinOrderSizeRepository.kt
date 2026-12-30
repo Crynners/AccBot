@@ -46,6 +46,7 @@ class MinOrderSizeRepository @Inject constructor(
             when (exchange) {
                 Exchange.COINMATE -> fetchCoinmateMinOrder(crypto, fiat)
                 Exchange.BINANCE -> fetchBinanceMinOrder(crypto, fiat)
+                Exchange.KRAKEN -> fetchKrakenMinOrder(crypto, fiat)
                 else -> null
             }
         } catch (e: Exception) {
@@ -155,8 +156,69 @@ class MinOrderSizeRepository @Inject constructor(
             }
         }
 
+    // Kraken: GET /0/public/AssetPairs gives ordermin (crypto) and costmin (fiat), then
+    // /0/public/Ticker gives the last price. Kraken's minimum is set per coin (18 NANO, but
+    // 0.00005 BTC), so a fixed fiat amount per exchange can't catch every pair.
+    // The fixed amount stays the floor; a pair's own minimum only raises it.
+    private suspend fun fetchKrakenMinOrder(crypto: String, fiat: String): BigDecimal? =
+        withContext(Dispatchers.IO) {
+            val baseUrl = ExchangeConfig.getBaseUrl(Exchange.KRAKEN, false)
+            val pair = krakenPair(crypto, fiat)
+
+            val pairInfo = fetchKrakenResult("$baseUrl/0/public/AssetPairs?pair=$pair")
+            val orderMin = pairInfo?.optString("ordermin")?.toBigDecimalOrNull()
+            val costMin = pairInfo?.optString("costmin")?.toBigDecimalOrNull() ?: BigDecimal.ZERO
+            val lastPrice = orderMin?.let {
+                fetchKrakenResult("$baseUrl/0/public/Ticker?pair=$pair")
+                    ?.optJSONArray("c")?.optString(0)?.toBigDecimalOrNull()
+            }
+            if (orderMin == null || lastPrice == null) {
+                null
+            } else {
+                val result = krakenMinOrderFiat(orderMin, costMin, lastPrice, Exchange.KRAKEN.minOrderSize[fiat])
+                Log.d(TAG, "Kraken $pair: ordermin=$orderMin, costmin=$costMin, price=$lastPrice, result=$result")
+                result
+            }
+        }
+
+    // The first entry of a Kraken public response's "result" object, or null when the
+    // request fails or the body has no result.
+    private fun fetchKrakenResult(url: String): JSONObject? {
+        val request = Request.Builder().url(url).get().build()
+        return okHttpClient.newCall(request).execute().use { response ->
+            val body = response.body?.string()
+            val result = if (response.isSuccessful && body != null) {
+                JSONObject(body).optJSONObject("result")
+            } else {
+                null
+            }
+            result?.keys()?.asSequence()?.firstOrNull()?.let { result.optJSONObject(it) }
+        }
+    }
+
     companion object {
         private const val TAG = "MinOrderSizeRepo"
+
+        // The taker fee KrakenApi.marketBuy sets aside when it sizes an order.
+        private val KRAKEN_TAKER_FEE_RATE = BigDecimal("0.0026")
+
+        /**
+         * The smallest fiat amount that still buys [orderMin] of the coin once the taker fee is set
+         * aside, as [KrakenApi.marketBuy] sizes its orders, rounded up to the cent. Never below
+         * [costMin] or the exchange's fixed [floor].
+         */
+        internal fun krakenMinOrderFiat(
+            orderMin: BigDecimal,
+            costMin: BigDecimal,
+            price: BigDecimal,
+            floor: BigDecimal?
+        ): BigDecimal {
+            val forOrderMin = orderMin
+                .multiply(price)
+                .multiply(BigDecimal.ONE.plus(KRAKEN_TAKER_FEE_RATE))
+                .setScale(2, RoundingMode.UP)
+            return listOfNotNull(forOrderMin, costMin, floor).max()
+        }
 
         // Coinmate buyInstant minimum fiat total (not exposed via /tradingPairs API).
         // Only CZK is confirmed; EUR is left to the dynamic calculation.

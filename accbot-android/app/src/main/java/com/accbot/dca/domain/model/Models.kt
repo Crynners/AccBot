@@ -48,7 +48,7 @@ enum class Exchange(
         displayName = "Kraken",
         logoRes = R.drawable.ic_exchange_kraken,
         supportedFiats = listOf("EUR", "USD", "GBP"),
-        supportedCryptos = listOf("BTC", "ETH", "SOL", "DOT"),
+        supportedCryptos = listOf("BTC", "ETH", "SOL", "DOT", "XNO"),
         minOrderSize = mapOf("EUR" to BigDecimal("10"), "USD" to BigDecimal("10")),
         sandboxSupport = SandboxSupport.FUTURES_ONLY
     ),
@@ -85,7 +85,26 @@ enum class Exchange(
         sandboxSupport = SandboxSupport.NONE
     );
 
+    /**
+     * The fiats a plan for [crypto] can use on this exchange: [supportedFiats] without the
+     * ones the exchange has no market for with that coin.
+     */
+    fun fiatsFor(crypto: String): List<String> =
+        supportedFiats - unsupportedFiats[this]?.get(crypto).orEmpty()
+
+    /** [current] if a plan for [crypto] can use it here, otherwise the first fiat that works. */
+    fun fiatFor(crypto: String, current: String): String {
+        val fiats = fiatsFor(crypto)
+        return if (current in fiats) current else fiats.firstOrNull() ?: current
+    }
+
     companion object {
+        // Fiats an exchange lists but has no market for with a given coin.
+        // Kraken has no NANO/GBP pair, so a GBP plan for XNO would fail on every purchase.
+        private val unsupportedFiats: Map<Exchange, Map<String, Set<String>>> by lazy {
+            mapOf(KRAKEN to mapOf("XNO" to setOf("GBP")))
+        }
+
         /** Binance LOT_SIZE step sizes per crypto (from /api/v3/exchangeInfo). */
         val binanceLotStepSize = mapOf(
             "BTC" to "0.00001",
