@@ -56,7 +56,7 @@ enum class Exchange(
         displayName = "KuCoin",
         logoRes = R.drawable.ic_exchange_kucoin,
         supportedFiats = listOf("USDT"),
-        supportedCryptos = listOf("BTC", "ETH", "SOL", "ADA"),
+        supportedCryptos = listOf("BTC", "ETH", "SOL", "ADA", "XNO"),
         minOrderSize = mapOf("USDT" to BigDecimal("10")),
         sandboxSupport = SandboxSupport.NONE
     ),
