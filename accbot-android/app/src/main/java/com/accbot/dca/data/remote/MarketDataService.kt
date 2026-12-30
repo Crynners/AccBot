@@ -54,6 +54,7 @@ class MarketDataService @Inject constructor(
         private val CRYPTO_IDS = mapOf(
             "BTC" to "bitcoin",
             "ETH" to "ethereum",
+            "BNB" to "binancecoin",
             "SOL" to "solana",
             "ADA" to "cardano",
             "DOT" to "polkadot",
