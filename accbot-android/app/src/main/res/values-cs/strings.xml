@@ -532,6 +532,7 @@
     <string name="exchange_detail_credentials_title">API přihlašovací údaje</string>
     <string name="exchange_detail_replace_hint">Pro toto připojení je uložený klíč, který se zde nezobrazuje. Chcete-li ho vyměnit, zadejte nový. Vaše plány zůstanou beze změny.</string>
     <string name="credentials_withdrawals_allowed">Tento klíč dovoluje výběry nebo převody, které AccBot nepotřebuje. Doporučujeme vytvořit klíč bez nich. Pokud ho přesto chcete použít, potvrďte znovu.</string>
+    <string name="credentials_coinbase_unsupported_key">Tento klíč Coinbase nepřijímá. Vytvořte nový s podpisovým algoritmem ECDSA a vložte celý soukromý klíč včetně řádků BEGIN a END.</string>
     <string name="exchange_detail_import_subtitle_plans">Import pro %1$d plán(ů)</string>
     <string name="exchange_detail_import_no_plans">Žádné DCA plány na této burze</string>
 
@@ -930,11 +931,11 @@
     <string name="exchange_instructions_huobi_5">Zkopírujte přístupový klíč a tajný klíč</string>
 
     <!-- Exchange Instructions - Coinbase -->
-    <string name="exchange_instructions_coinbase_1">Přejděte na coinbase.com a přihlaste se</string>
-    <string name="exchange_instructions_coinbase_2">Přejděte do Nastavení > API</string>
-    <string name="exchange_instructions_coinbase_3">Vytvořte nový API klíč</string>
-    <string name="exchange_instructions_coinbase_4">Povolte pouze oprávnění \'Obchodování\'</string>
-    <string name="exchange_instructions_coinbase_5">Zkopírujte API klíč a tajný klíč</string>
+    <string name="exchange_instructions_coinbase_1">Otevřete portal.cdp.coinbase.com a přihlaste se účtem Coinbase</string>
+    <string name="exchange_instructions_coinbase_2">Přejděte do API Keys > Secret API Keys a vytvořte nový klíč</string>
+    <string name="exchange_instructions_coinbase_3">Povolte jen zobrazení a obchodování, ne převody</string>
+    <string name="exchange_instructions_coinbase_4">V Advanced Settings zvolte podpisový algoritmus ECDSA</string>
+    <string name="exchange_instructions_coinbase_5">Zkopírujte název klíče a celý soukromý klíč včetně řádků BEGIN a END</string>
     <string name="exchange_instructions_coinbase_sandbox_1">Otevřete Coinbase Exchange Sandbox</string>
     <string name="exchange_instructions_coinbase_sandbox_2">Zaregistrujte sandbox účet</string>
     <string name="exchange_instructions_coinbase_sandbox_3">Přejděte do Nastavení > API</string>

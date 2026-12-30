@@ -13,6 +13,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -25,6 +26,7 @@ private const val SIZE_IN_CRYPTO = "0.0002"
 @RunWith(RobolectricTestRunner::class)
 internal class CoinbaseTradeHistoryTest {
 
+    private val key = TestCoinbaseKey()
     private val requests = mutableListOf<HttpUrl>()
 
     @Test
@@ -108,6 +110,7 @@ internal class CoinbaseTradeHistoryTest {
         val queue = ArrayDeque(responses.toList())
         val client = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
             requests += chain.request().url
+            assertTrue(key.verifies(chain.request().header("Authorization")!!.removePrefix("Bearer ")))
             val body = queue.removeFirst()
             Response.Builder()
                 .request(chain.request())
@@ -117,7 +120,7 @@ internal class CoinbaseTradeHistoryTest {
                 .body(body.toResponseBody())
                 .build()
         }).build()
-        val credentials = ExchangeCredentials(exchange = Exchange.COINBASE, apiKey = "key", apiSecret = "c2VjcmV0")
+        val credentials = ExchangeCredentials(exchange = Exchange.COINBASE, apiKey = "key", apiSecret = key.pem)
         return runBlocking { CoinbaseApi(credentials, client = client).getTradeHistory("BTC", "EUR", since, 100) }
     }
 

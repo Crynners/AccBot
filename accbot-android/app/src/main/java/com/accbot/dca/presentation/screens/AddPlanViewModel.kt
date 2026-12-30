@@ -169,6 +169,11 @@ class AddPlanViewModel @Inject constructor(
                             }
                             return@launch
                         }
+                        is CredentialValidationResult.UnsupportedKey -> {
+                            credentialForm.notifyUnsupportedKey()
+                            _localState.update { it.copy(isLoading = false) }
+                            return@launch
+                        }
                         is CredentialValidationResult.NetworkError -> {
                             credentialForm.notifyNetworkError()
                             _localState.update { it.copy(isLoading = false) }

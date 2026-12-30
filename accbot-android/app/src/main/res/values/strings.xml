@@ -531,6 +531,7 @@
     <string name="exchange_detail_credentials_title">API Credentials</string>
     <string name="exchange_detail_replace_hint">A key is saved for this connection and is not shown here. To replace it, enter the new key. Your plans stay as they are.</string>
     <string name="credentials_withdrawals_allowed">This key allows withdrawals or transfers, which AccBot does not need. We recommend creating a key without them. To use this key anyway, confirm again.</string>
+    <string name="credentials_coinbase_unsupported_key">Coinbase does not accept this key. Create a new one with the ECDSA signature algorithm and paste the whole private key, including the BEGIN and END lines.</string>
     <string name="exchange_detail_import_subtitle_plans">Import for %1$d plan(s)</string>
     <string name="exchange_detail_import_no_plans">No DCA plans using this exchange</string>
 
@@ -927,11 +928,11 @@
     <string name="exchange_instructions_huobi_5">Copy the Access Key and Secret Key</string>
 
     <!-- Exchange Instructions - Coinbase -->
-    <string name="exchange_instructions_coinbase_1">Go to coinbase.com and log in</string>
-    <string name="exchange_instructions_coinbase_2">Navigate to Settings > API</string>
-    <string name="exchange_instructions_coinbase_3">Create a new API key</string>
-    <string name="exchange_instructions_coinbase_4">Enable \'Trade\' permission only</string>
-    <string name="exchange_instructions_coinbase_5">Copy the API Key and Secret</string>
+    <string name="exchange_instructions_coinbase_1">Open portal.cdp.coinbase.com and log in with your Coinbase account</string>
+    <string name="exchange_instructions_coinbase_2">Go to API Keys > Secret API Keys and create a new key</string>
+    <string name="exchange_instructions_coinbase_3">Allow only viewing and trading, not transfers</string>
+    <string name="exchange_instructions_coinbase_4">In Advanced Settings, choose the ECDSA signature algorithm</string>
+    <string name="exchange_instructions_coinbase_5">Copy the key name and the whole private key, including the BEGIN and END lines</string>
     <string name="exchange_instructions_coinbase_sandbox_1">Open the Coinbase Exchange Sandbox</string>
     <string name="exchange_instructions_coinbase_sandbox_2">Register a sandbox account</string>
     <string name="exchange_instructions_coinbase_sandbox_3">Go to Settings > API</string>
