@@ -6,6 +6,32 @@ package com.accbot.dca.presentation.changelog
 object ChangelogData {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            versionCode = 29600,
+            version = "2.9.6",
+            titles = mapOf(
+                "cs" to "Starší ceny v grafech, BNB a Nano",
+                "en" to "Older Prices in Charts, BNB & Nano",
+            ),
+            features = mapOf(
+                "cs" to listOf(
+                    "Důležité pro plány BNB se strategií DCA dle ATH: nově se řídí svým násobičem. Dosud vždy nakupovaly základní částku, takže nákupy mohou být větší i menší. Zkontrolujte si prosím částku plánu.",
+                    "Pro BNB se načítají tržní ceny na přehledu, v portfoliu i v grafech.",
+                    "Grafy po nové instalaci nebo u nového páru zase ukazují ceny starší než rok.",
+                    "Nová mince na Krakenu: Nano (XNO), za EUR a USD.",
+                    "Plány na Krakenu kontrolují aktuální minimální objednávku burzy pro danou minci.",
+                    "Coinbase (experimentální) podporuje současné API klíče. Uložený starý klíč je potřeba vyměnit, postup je v aplikaci. Import historie načte všechny obchody. Přihlášení, nákupy ani import jsme se skutečným účtem nevyzkoušeli, začněte proto s malou částkou.",
+                ),
+                "en" to listOf(
+                    "Important for BNB plans with the ATH-based strategy: they now follow their multiplier. Until now they always bought the base amount, so your purchases can get larger or smaller. Please check the plan's amount.",
+                    "Market prices now load for BNB, on the dashboard, in the portfolio and in charts.",
+                    "Charts show prices older than a year again after a new install or for a new pair.",
+                    "New coin on Kraken: Nano (XNO), for EUR and USD.",
+                    "Kraken plans check the exchange's current minimum order for the coin.",
+                    "Coinbase (experimental) supports the current API keys. A saved old key has to be replaced, the steps are in the app. History import loads all trades. We have not tried sign-in, purchases or import with a real account, so start with a small amount.",
+                ),
+            )
+        ),
+        ChangelogEntry(
             versionCode = 29500,
             version = "2.9.5",
             titles = mapOf(
