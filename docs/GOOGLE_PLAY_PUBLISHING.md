@@ -107,10 +107,10 @@ Add these secrets in GitHub repo settings (`Settings > Secrets and variables > A
 ### 3.3 Short Description (80 chars max)
 
 **English:**
-> Self-custody Bitcoin DCA. Stack sats automatically with 7 exchanges.
+> Self-custody Bitcoin DCA. Stack sats automatically with 5 exchanges.
 
 **Czech:**
-> Bitcoin DCA bez třetí strany. Automatické štosování satoshi na 7 burzách.
+> Bitcoin DCA bez třetí strany. Automatické štosování satoshi na 5 burzách.
 
 ### 3.4 Full Description (4000 chars max)
 
@@ -125,8 +125,7 @@ KEY FEATURES
 - Automatic DCA: Set your amount, frequency, and strategy — AccBot handles the rest
 - 3 Smart Strategies: Classic DCA, ATH-based (buy more during dips), and Fear &
   Greed Index-based (buy more when market is fearful)
-- 7 Supported Exchanges: Coinmate, Binance, Kraken, KuCoin, Bitfinex, Huobi,
-  Coinbase
+- 5 Supported Exchanges: Coinmate, Binance, Kraken, KuCoin, Coinbase
 - Portfolio Analytics: Track your holdings, ROI, and performance with interactive
   charts
 - Transaction History: Full history with filtering, sorting, and CSV export
@@ -176,8 +175,7 @@ HLAVNÍ FUNKCE
   zbytek
 - 3 chytré strategie: Klasické DCA, DCA dle ATH (nakupujte více při propadech) a
   DCA dle indexu Fear & Greed (nakupujte více, když na trhu panuje strach)
-- 7 podporovaných burz: Coinmate, Binance, Kraken, KuCoin, Bitfinex, Huobi,
-  Coinbase
+- 5 podporovaných burz: Coinmate, Binance, Kraken, KuCoin, Coinbase
 - Analýza portfolia: Sledujte své držby, ROI a výkonnost s interaktivními grafy
 - Historie transakcí: Kompletní historie s filtrováním, řazením a CSV exportem
 - Nastavení přes QR kód: Skenujte API klíče a adresy peněženek fotoaparátem

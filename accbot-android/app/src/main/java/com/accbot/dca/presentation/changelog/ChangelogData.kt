@@ -6,6 +6,24 @@ package com.accbot.dca.presentation.changelog
 object ChangelogData {
     val entries: List<ChangelogEntry> = listOf(
         ChangelogEntry(
+            versionCode = 29700,
+            version = "2.9.7",
+            titles = mapOf(
+                "cs" to "Přihlášení ke KuCoinu a Nano",
+                "en" to "KuCoin Sign-in & Nano",
+            ),
+            features = mapOf(
+                "cs" to listOf(
+                    "KuCoin (experimentální): AccBot nově podepisuje požadavky tak, jak KuCoin vyžaduje. Dosud se klíč ke KuCoinu nejspíš nedal připojit, zkuste to proto prosím znovu. Přihlášení ani nákupy jsme se skutečným účtem nevyzkoušeli, začněte proto s malou částkou.",
+                    "Nová mince na KuCoinu: Nano (XNO), za USDT.",
+                ),
+                "en" to listOf(
+                    "KuCoin (experimental): AccBot now signs requests the way KuCoin requires. Until now a KuCoin key most likely could not be connected, so please try it again. We have not tried sign-in or purchases with a real account, so start with a small amount.",
+                    "New coin on KuCoin: Nano (XNO), for USDT.",
+                ),
+            )
+        ),
+        ChangelogEntry(
             versionCode = 29600,
             version = "2.9.6",
             titles = mapOf(

@@ -36,13 +36,12 @@ Většina DCA nástrojů jsou uzavřené cloudové služby, kterým musíte svě
 
 HLAVNÍ FUNKCE:
 • Plná kontrola a soukromí: Přihlašovací údaje i data zůstávají pouze u vás.
-• Podpora 7 burz: Coinmate, Binance, Kraken, KuCoin, Bitfinex, Huobi, Coinbase.
+• Podpora 5 burz: Coinmate, Binance, Kraken, KuCoin, Coinbase.
 • 3 pokročilé DCA strategie: 
   - Klasická (fixní částky v pravidelných intervalech)
   - ATH (nakupuje více, když je cena daleko od historického maxima)
   - Fear & Greed (nakupuje více, když je na trhu strach)
 • Interaktivní sledování portfolia: Čárové grafy, rozpad podle roku/měsíce, přepínání fiat/crypto denominace.
-• Automatické výběry: Možnost automatického přesunu nakoupených kryptoměn na vlastní hardwarovou peněženku (pokud jsou poplatky přijatelné).
 • Běh na pozadí: Spolehlivé automatické nákupy bez nutnosti mít aplikaci otevřenou díky WorkManageru a AlarmManageru.
 • Široká podpora měn: BTC, ETH, SOL, ADA, DOT, LTC vůči EUR, USD, GBP, CZK, USDT.
 • Import historie: Možnost nahrání starých nákupů.
@@ -72,13 +71,12 @@ Most crypto DCA tools are closed-source cloud services that require you to hand 
 
 KEY FEATURES:
 • Self-custody & privacy: API credentials and data never leave your device.
-• 7 supported exchanges: Coinmate, Binance, Kraken, KuCoin, Bitfinex, Huobi, Coinbase.
+• 5 supported exchanges: Coinmate, Binance, Kraken, KuCoin, Coinbase.
 • 3 advanced DCA strategies:
   - Classic (fixed amount at regular intervals)
   - ATH-Based (buys more when the price is far from the all-time high)
   - Fear & Greed (buys more when the market is fearful)
 • Interactive portfolio tracking: Line charts, year/month breakdowns, fiat/crypto denomination toggle.
-• Auto-withdrawal: Option to automatically transfer bought crypto to your self-custody hardware wallet (when fees are acceptable).
 • Background execution: Reliable background purchases without needing the app open, using WorkManager and AlarmManager.
 • Wide currency support: BTC, ETH, SOL, ADA, DOT, LTC against EUR, USD, GBP, CZK, USDT.
 • History import: Ability to import your old trades.
