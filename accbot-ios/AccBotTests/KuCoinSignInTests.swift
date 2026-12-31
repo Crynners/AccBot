@@ -49,7 +49,9 @@ private final class StubProtocol: URLProtocol {
     override func startLoading() {
         Self.request = request
         guard let url = request.url,
-              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) else { return }
+              let response = HTTPURLResponse(
+                  url: url, statusCode: 200, httpVersion: nil, headerFields: nil
+              ) else { return }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(#"{"code":"200000","data":[]}"#.utf8))
         client?.urlProtocolDidFinishLoading(self)
