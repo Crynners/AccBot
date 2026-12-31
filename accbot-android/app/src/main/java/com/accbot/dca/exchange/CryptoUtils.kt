@@ -65,18 +65,6 @@ object CryptoUtils {
         return Hex.encodeHexString(hash)
     }
 
-    /**
-     * Generate HMAC-SHA256 with base64 encoded secret (for some exchanges)
-     */
-    fun hmacSha256Base64Secret(message: String, base64Secret: String): String {
-        val mac = Mac.getInstance("HmacSHA256")
-        val secretBytes = android.util.Base64.decode(base64Secret, android.util.Base64.DEFAULT)
-        val secretKey = SecretKeySpec(secretBytes, "HmacSHA256")
-        mac.init(secretKey)
-        val hash = mac.doFinal(message.toByteArray(StandardCharsets.UTF_8))
-        return android.util.Base64.encodeToString(hash, android.util.Base64.NO_WRAP)
-    }
-
     private fun hmac(algorithm: String, message: String, secret: String): String {
         val mac = Mac.getInstance(algorithm)
         val secretKey = SecretKeySpec(secret.toByteArray(StandardCharsets.UTF_8), algorithm)
