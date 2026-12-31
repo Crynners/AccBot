@@ -28,7 +28,7 @@ enum CryptoUtils {
     }
 
     /// Generate HMAC-SHA256 with base64-decoded secret key and base64-encoded result.
-    /// Used by Coinbase and Kraken variants.
+    /// Used by Coinbase.
     static func hmacSha256Base64Secret(message: String, base64Secret: String) -> String {
         guard let secretData = Data(base64Encoded: base64Secret) else {
             return ""

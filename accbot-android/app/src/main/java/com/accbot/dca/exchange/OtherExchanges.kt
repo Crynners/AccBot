@@ -499,12 +499,13 @@ class KuCoinApi(
 
     private val baseUrl = ExchangeConfig.getBaseUrl(Exchange.KUCOIN, isSandbox)
 
+    /** KuCoin uses the API secret as plain text, not base64-decoded, for both the signature and the passphrase. */
     private fun signedRequest(method: String, endpoint: String, body: String? = null): Request.Builder {
         val timestamp = System.currentTimeMillis().toString()
         val preSign = "$timestamp$method$endpoint${body ?: ""}"
-        val signature = CryptoUtils.hmacSha256Base64Secret(preSign, credentials.apiSecret)
+        val signature = CryptoUtils.hmacSha256(preSign, credentials.apiSecret)
         val passphrase = credentials.passphrase?.let {
-            CryptoUtils.hmacSha256Base64Secret(it, credentials.apiSecret)
+            CryptoUtils.hmacSha256(it, credentials.apiSecret)
         } ?: ""
 
         return Request.Builder()

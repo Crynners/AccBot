@@ -2,7 +2,7 @@ import Foundation
 
 /// KuCoin API implementation.
 ///
-/// Auth: HMAC-SHA256 with base64-decoded secret, base64-encoded result.
+/// Auth: HMAC-SHA256 with the API secret as plain text (not base64-decoded), base64-encoded result.
 /// Prehash: timestamp + method + path + body
 /// Passphrase is also HMAC-signed with the same secret (KC-API-KEY-VERSION: 2).
 /// Headers: KC-API-KEY, KC-API-SIGN, KC-API-TIMESTAMP, KC-API-PASSPHRASE, KC-API-KEY-VERSION.
@@ -23,14 +23,14 @@ final class KuCoinApi: ExchangeApi {
 
     /// Build authenticated headers for KuCoin API requests.
     /// Prehash: timestamp + method + requestPath + body
-    /// Signature: HMAC-SHA256(base64decode(secret), prehash), base64-encoded
-    /// Passphrase: HMAC-SHA256(base64decode(secret), passphrase), base64-encoded (v2)
+    /// Signature: HMAC-SHA256(secret, prehash), base64-encoded
+    /// Passphrase: HMAC-SHA256(secret, passphrase), base64-encoded (v2)
     private func authHeaders(method: String, path: String, body: String = "") -> [String: String] {
         let timestamp = "\(CryptoUtils.currentTimestampMs())"
         let preSign = "\(timestamp)\(method)\(path)\(body)"
-        let signature = CryptoUtils.hmacSha256Base64Secret(message: preSign, base64Secret: credentials.apiSecret)
+        let signature = CryptoUtils.hmacSha256(message: preSign, secret: credentials.apiSecret)
         let passphrase = credentials.passphrase.map {
-            CryptoUtils.hmacSha256Base64Secret(message: $0, base64Secret: credentials.apiSecret)
+            CryptoUtils.hmacSha256(message: $0, secret: credentials.apiSecret)
         } ?? ""
 
         return [
